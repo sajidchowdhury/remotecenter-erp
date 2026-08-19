@@ -177,6 +177,23 @@ CREATE TABLE employee_transactions (
 CREATE INDEX idx_et_employee ON employee_transactions(employee_id);
 CREATE INDEX idx_et_journal ON employee_transactions(journal_entry_id);
 
+-- ===================== AUDIT TRIGGERS: PAYMENT + MISC FINANCIAL TABLES =====================
+-- These triggers are defined here (not in 02_accounting.sql) because the target
+-- tables are created in THIS file. fn_financial_audit_trigger() is defined in
+-- 02_accounting.sql. Mirror of migrations 2026_09_06_000002/000003.
+DROP TRIGGER IF EXISTS trg_audit_customer_payments ON customer_payments;
+CREATE TRIGGER trg_audit_customer_payments AFTER INSERT OR UPDATE OR DELETE ON customer_payments FOR EACH ROW EXECUTE FUNCTION fn_financial_audit_trigger();
+DROP TRIGGER IF EXISTS trg_audit_supplier_payments ON supplier_payments;
+CREATE TRIGGER trg_audit_supplier_payments AFTER INSERT OR UPDATE OR DELETE ON supplier_payments FOR EACH ROW EXECUTE FUNCTION fn_financial_audit_trigger();
+DROP TRIGGER IF EXISTS trg_audit_money_transfers ON money_transfers;
+CREATE TRIGGER trg_audit_money_transfers AFTER INSERT OR UPDATE OR DELETE ON money_transfers FOR EACH ROW EXECUTE FUNCTION fn_financial_audit_trigger();
+DROP TRIGGER IF EXISTS trg_audit_other_incomes ON other_incomes;
+CREATE TRIGGER trg_audit_other_incomes AFTER INSERT OR UPDATE OR DELETE ON other_incomes FOR EACH ROW EXECUTE FUNCTION fn_financial_audit_trigger();
+DROP TRIGGER IF EXISTS trg_audit_other_expenses ON other_expenses;
+CREATE TRIGGER trg_audit_other_expenses AFTER INSERT OR UPDATE OR DELETE ON other_expenses FOR EACH ROW EXECUTE FUNCTION fn_financial_audit_trigger();
+DROP TRIGGER IF EXISTS trg_audit_employee_transactions ON employee_transactions;
+CREATE TRIGGER trg_audit_employee_transactions AFTER INSERT OR UPDATE OR DELETE ON employee_transactions FOR EACH ROW EXECUTE FUNCTION fn_financial_audit_trigger();
+
 -- ===================== NOTIFICATIONS (Laravel-standard) =====================
 -- HIGH-WAVE-1 (G-091 / G-182): DDL baseline sync. Mirrors the FINAL post-
 -- migration state of migration `2025_01_06_000001_create_notification_tables.php`

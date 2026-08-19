@@ -26,7 +26,9 @@
 --     elimination_entries can reference journal_entry_id and before the MV
 --     can aggregate journal_lines.
 --   - fiscal_years must exist before consolidation_runs can reference
---     fiscal_year_id.
+--     fiscal_year_id. The FK is NOT enforced here because fiscal_years is
+--     created by migration 2026_08_10_000004 (runs after baseline);
+--     the migration adds the FK constraint separately.
 -- Loaded after 02_accounting.sql by 2025_01_01_000001_create_rcerp_schema.php.
 -- ============================================================================
 
@@ -65,7 +67,7 @@ CREATE TABLE consolidation_runs (
     period_to            date NOT NULL,
     status               varchar(20) NOT NULL DEFAULT 'draft'
                          CHECK (status IN ('draft','posted','reversed')),
-    fiscal_year_id       bigint REFERENCES fiscal_years(id) ON DELETE SET NULL,
+    fiscal_year_id       bigint,
     company_ids          jsonb,
     elimination_summary  jsonb,
     notes                text,

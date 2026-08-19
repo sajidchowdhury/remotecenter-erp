@@ -478,17 +478,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
--- Phase 1.3: Attach audit triggers to financial tables
+-- Phase 1.3: Attach audit triggers to accounting tables
+-- (payment/misc table triggers are in 06_payment_and_misc.sql after those tables are created)
+DROP TRIGGER IF EXISTS trg_audit_journal_entries ON journal_entries;
 CREATE TRIGGER trg_audit_journal_entries AFTER INSERT OR UPDATE OR DELETE ON journal_entries FOR EACH ROW EXECUTE FUNCTION fn_financial_audit_trigger();
+DROP TRIGGER IF EXISTS trg_audit_journal_lines ON journal_lines;
 CREATE TRIGGER trg_audit_journal_lines AFTER INSERT OR UPDATE OR DELETE ON journal_lines FOR EACH ROW EXECUTE FUNCTION fn_financial_audit_trigger();
+DROP TRIGGER IF EXISTS trg_audit_manual_journals ON manual_journals;
 CREATE TRIGGER trg_audit_manual_journals AFTER INSERT OR UPDATE OR DELETE ON manual_journals FOR EACH ROW EXECUTE FUNCTION fn_financial_audit_trigger();
+DROP TRIGGER IF EXISTS trg_audit_manual_journal_lines ON manual_journal_lines;
 CREATE TRIGGER trg_audit_manual_journal_lines AFTER INSERT OR UPDATE OR DELETE ON manual_journal_lines FOR EACH ROW EXECUTE FUNCTION fn_financial_audit_trigger();
-CREATE TRIGGER trg_audit_customer_payments AFTER INSERT OR UPDATE OR DELETE ON customer_payments FOR EACH ROW EXECUTE FUNCTION fn_financial_audit_trigger();
-CREATE TRIGGER trg_audit_supplier_payments AFTER INSERT OR UPDATE OR DELETE ON supplier_payments FOR EACH ROW EXECUTE FUNCTION fn_financial_audit_trigger();
-CREATE TRIGGER trg_audit_money_transfers AFTER INSERT OR UPDATE OR DELETE ON money_transfers FOR EACH ROW EXECUTE FUNCTION fn_financial_audit_trigger();
-CREATE TRIGGER trg_audit_other_incomes AFTER INSERT OR UPDATE OR DELETE ON other_incomes FOR EACH ROW EXECUTE FUNCTION fn_financial_audit_trigger();
-CREATE TRIGGER trg_audit_other_expenses AFTER INSERT OR UPDATE OR DELETE ON other_expenses FOR EACH ROW EXECUTE FUNCTION fn_financial_audit_trigger();
-CREATE TRIGGER trg_audit_employee_transactions AFTER INSERT OR UPDATE OR DELETE ON employee_transactions FOR EACH ROW EXECUTE FUNCTION fn_financial_audit_trigger();
 
 -- Phase 1.3: Make financial_audit_log immutable (no UPDATE/DELETE)
 -- Role-safe: only revoke from roles that exist
