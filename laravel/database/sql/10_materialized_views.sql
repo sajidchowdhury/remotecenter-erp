@@ -249,14 +249,18 @@ CREATE INDEX IF NOT EXISTS mv_pms_branch_idx
 -- data instead of re-computing from commission_entries + sales_invoices on
 -- every API call.
 --
--- One row per (salesman_id, commission_period, branch_id). Joins
--- commission_entries (the per-allocation/per-reversal entries written by
--- CommissionService::calculateForInvoice + reverseOnReturn) and aggregates
--- total/confirmed/pending/paid commission + entry_count. The cumulative
--- sales figure is computed via a correlated subquery against sales_invoices
--- (same filter logic as CommissionService::getCumulativeSalesForPeriod:
--- non-cancelled, non-reversed, non-soft-deleted invoices for the salesman
--- in the period's month range).
+-- ⚠️  BASELINE DEPENDENCY GAP:
+--   * `commission_entries` table is NOT in any baseline SQL file — it is
+--     created by migration 2025_01_22_000001_create_commission_tracking.php.
+--   * `commission_entries.deleted_at` does NOT exist (the table has no
+--     soft-deletes). The WHERE clause below references it — this will fail
+--     on a baseline-only `psql -f` load AND is a latent bug in migration
+--     2026_09_07_000020_create_commission_summary_mv.php (which has the same
+--     WHERE clause). Fix: either add `deleted_at` to `commission_entries` or
+--     remove the `deleted_at IS NULL` filter from both this file and the
+--     migration.
+--
+-- Canonical creation: migration 2026_09_07_000020_create_commission_summary_mv.php
 CREATE MATERIALIZED VIEW IF NOT EXISTS mv_commission_summary AS
 SELECT
     ce.salesman_id,
