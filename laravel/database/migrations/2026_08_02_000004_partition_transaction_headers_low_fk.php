@@ -162,6 +162,46 @@ return new class extends Migration
         SQL);
     }
 
+    /**
+     * Safely copy data from the unpartitioned table to the new partitioned
+     * table by dynamically building the column list from the intersection
+     * of columns that exist in BOTH tables.
+     *
+     * Handles two failure modes:
+     *   1. Columns in the partitioned table but NOT yet in the unpartitioned
+     *      table (added by later migrations) → skipped; get DEFAULT values.
+     *   2. Columns in the unpartitioned table but NOT in the partitioned
+     *      table → skipped (must be fixed by adding them to the CREATE TABLE).
+     */
+    private function safeCopyData(string $table, string $unpartitionedTable, string $partitionKey): void
+    {
+        $rows = DB::select("
+            SELECT a.column_name
+            FROM information_schema.columns a
+            JOIN information_schema.columns b
+                ON b.column_name = a.column_name
+                AND b.table_schema = a.table_schema
+            WHERE a.table_schema = current_schema()
+              AND a.table_name = ?
+              AND b.table_name = ?
+            ORDER BY a.ordinal_position
+        ", [$unpartitionedTable, $table]);
+
+        if (empty($rows)) {
+            return;
+        }
+
+        $colList = collect($rows)->pluck('column_name')->implode(', ');
+
+        DB::statement("
+            INSERT INTO {$table} ({$colList})
+            OVERRIDING SYSTEM VALUE
+            SELECT {$colList}
+            FROM {$unpartitionedTable}
+            ORDER BY {$partitionKey}, id
+        ");
+    }
+
     private function dropRlsPolicies(string $tableName): void
     {
         $policies = DB::select("
@@ -459,24 +499,7 @@ return new class extends Migration
         $this->createPreYearPartition('money_transfers', 'pre2026', '2026');
         $this->createMonthlyPartitions('money_transfers', '2026');
 
-        DB::statement(<<<'SQL'
-            INSERT INTO money_transfers (
-                id, transfer_code, transfer_date, from_branch_id, to_branch_id,
-                transfer_type, from_bank_id, to_bank_id, amount,
-                journal_entry_id, intercompany_journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                notes, created_by, created_at, updated_at
-            )
-            OVERRIDING SYSTEM VALUE
-            SELECT
-                id, transfer_code, transfer_date, from_branch_id, to_branch_id,
-                transfer_type, from_bank_id, to_bank_id, amount,
-                journal_entry_id, intercompany_journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                notes, created_by, created_at, updated_at
-            FROM money_transfers_unpartitioned
-            ORDER BY transfer_date, id
-        SQL);
+        $this->safeCopyData('money_transfers', 'money_transfers_unpartitioned', 'transfer_date');
 
         // ── Flush deferred FK triggers before creating indexes ──
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
@@ -588,24 +611,7 @@ return new class extends Migration
         $this->createPreYearPartition('employee_transactions', 'pre2026', '2026');
         $this->createMonthlyPartitions('employee_transactions', '2026');
 
-        DB::statement(<<<'SQL'
-            INSERT INTO employee_transactions (
-                id, transaction_code, transaction_date, employee_id, branch_id,
-                transaction_type, payment_mode, bank_id, collected_by,
-                amount, description, journal_entry_id, intercompany_journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                created_by, created_at, updated_at
-            )
-            OVERRIDING SYSTEM VALUE
-            SELECT
-                id, transaction_code, transaction_date, employee_id, branch_id,
-                transaction_type, payment_mode, bank_id, collected_by,
-                amount, description, journal_entry_id, intercompany_journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                created_by, created_at, updated_at
-            FROM employee_transactions_unpartitioned
-            ORDER BY transaction_date, id
-        SQL);
+        $this->safeCopyData('employee_transactions', 'employee_transactions_unpartitioned', 'transaction_date');
 
         // ── Flush deferred FK triggers before creating indexes ──
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
@@ -713,22 +719,7 @@ return new class extends Migration
         $this->createPreYearPartition('other_incomes', 'pre2026', '2026');
         $this->createMonthlyPartitions('other_incomes', '2026');
 
-        DB::statement(<<<'SQL'
-            INSERT INTO other_incomes (
-                id, income_code, income_date, branch_id, bank_id, payment_mode,
-                income_type, amount, description, journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                created_by, created_at, updated_at
-            )
-            OVERRIDING SYSTEM VALUE
-            SELECT
-                id, income_code, income_date, branch_id, bank_id, payment_mode,
-                income_type, amount, description, journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                created_by, created_at, updated_at
-            FROM other_incomes_unpartitioned
-            ORDER BY income_date, id
-        SQL);
+        $this->safeCopyData('other_incomes', 'other_incomes_unpartitioned', 'income_date');
 
         // ── Flush deferred FK triggers before creating indexes ──
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
@@ -833,22 +824,7 @@ return new class extends Migration
         $this->createPreYearPartition('other_expenses', 'pre2026', '2026');
         $this->createMonthlyPartitions('other_expenses', '2026');
 
-        DB::statement(<<<'SQL'
-            INSERT INTO other_expenses (
-                id, expense_code, expense_date, branch_id, bank_id, payment_mode,
-                expense_type, amount, description, journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                created_by, created_at, updated_at
-            )
-            OVERRIDING SYSTEM VALUE
-            SELECT
-                id, expense_code, expense_date, branch_id, bank_id, payment_mode,
-                expense_type, amount, description, journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                created_by, created_at, updated_at
-            FROM other_expenses_unpartitioned
-            ORDER BY expense_date, id
-        SQL);
+        $this->safeCopyData('other_expenses', 'other_expenses_unpartitioned', 'expense_date');
 
         // ── Flush deferred FK triggers before creating indexes ──
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
@@ -965,6 +941,8 @@ return new class extends Migration
                 total_amount            NUMERIC(14,2) DEFAULT 0,
                 cogs_amount             NUMERIC(14,2) DEFAULT 0,
                 status                  VARCHAR(20) NOT NULL DEFAULT 'created' CHECK (status IN ('created','confirmed','reversed')),
+                confirmed_by            INTEGER,
+                confirmed_at            TIMESTAMP(0),
                 journal_entry_id        INTEGER REFERENCES journal_entries(id) DEFERRABLE INITIALLY DEFERRED,
                 cogs_journal_entry_id   INTEGER REFERENCES journal_entries(id) DEFERRABLE INITIALLY DEFERRED,
                 is_reversed             BOOLEAN NOT NULL DEFAULT false,
@@ -985,24 +963,7 @@ return new class extends Migration
         $this->createPreYearPartition('sales_returns', 'pre2026', '2026');
         $this->createMonthlyPartitions('sales_returns', '2026');
 
-        DB::statement(<<<'SQL'
-            INSERT INTO sales_returns (
-                id, return_code, return_date, sales_invoice_id, customer_id,
-                branch_id, total_amount, cogs_amount, status,
-                journal_entry_id, cogs_journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                notes, reason, created_by, created_at, updated_at, deleted_at
-            )
-            OVERRIDING SYSTEM VALUE
-            SELECT
-                id, return_code, return_date, sales_invoice_id, customer_id,
-                branch_id, total_amount, cogs_amount, status,
-                journal_entry_id, cogs_journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                notes, reason, created_by, created_at, updated_at, deleted_at
-            FROM sales_returns_unpartitioned
-            ORDER BY return_date, id
-        SQL);
+        $this->safeCopyData('sales_returns', 'sales_returns_unpartitioned', 'return_date');
 
         // ── Flush deferred FK triggers before creating indexes ──
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
@@ -1155,6 +1116,9 @@ return new class extends Migration
                 tax_amount          NUMERIC(14,2) DEFAULT 0,
                 total_amount        NUMERIC(14,2) DEFAULT 0,
                 status              VARCHAR(20) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','confirmed','cancelled')),
+                paid_amount         NUMERIC(14,2) DEFAULT 0,
+                confirmed_by        INTEGER,
+                confirmed_at        TIMESTAMP(0),
                 journal_entry_id    INTEGER REFERENCES journal_entries(id) DEFERRABLE INITIALLY DEFERRED,
                 is_reversed         BOOLEAN NOT NULL DEFAULT false,
                 reversed_at         TIMESTAMP(0),
@@ -1173,24 +1137,7 @@ return new class extends Migration
         $this->createPreYearPartition('purchase_receives', 'pre2026', '2026');
         $this->createMonthlyPartitions('purchase_receives', '2026');
 
-        DB::statement(<<<'SQL'
-            INSERT INTO purchase_receives (
-                id, receive_code, receive_date, purchase_order_id, supplier_id,
-                branch_id, warehouse_id, sub_total, discount_amount, tax_amount,
-                total_amount, status, journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                notes, created_by, created_at, updated_at, deleted_at
-            )
-            OVERRIDING SYSTEM VALUE
-            SELECT
-                id, receive_code, receive_date, purchase_order_id, supplier_id,
-                branch_id, warehouse_id, sub_total, discount_amount, tax_amount,
-                total_amount, status, journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                notes, created_by, created_at, updated_at, deleted_at
-            FROM purchase_receives_unpartitioned
-            ORDER BY receive_date, id
-        SQL);
+        $this->safeCopyData('purchase_receives', 'purchase_receives_unpartitioned', 'receive_date');
 
         // ── Flush deferred FK triggers before creating indexes ──
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
@@ -1204,6 +1151,10 @@ return new class extends Migration
         DB::statement('CREATE INDEX idx_pr_journal ON purchase_receives (journal_entry_id)');
         DB::statement('CREATE INDEX idx_pr_reversed ON purchase_receives (is_reversed, reversed_at)');
         DB::statement('CREATE INDEX idx_pr_status ON purchase_receives (status)');
+        DB::statement(<<<'SQL'
+            CREATE INDEX idx_pr_paid ON purchase_receives (paid_amount)
+                WHERE paid_amount > 0
+        SQL);
         DB::statement(<<<'SQL'
             CREATE INDEX idx_pr_listing_covering ON purchase_receives (branch_id, receive_date DESC, id DESC)
                 INCLUDE (supplier_id, receive_code, total_amount, is_reversed, purchase_order_id)
@@ -1296,6 +1247,8 @@ return new class extends Migration
                 tax_amount          NUMERIC(14,2) DEFAULT 0,
                 total_amount        NUMERIC(14,2) DEFAULT 0,
                 status              VARCHAR(20) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','confirmed','cancelled')),
+                confirmed_by        INTEGER,
+                confirmed_at        TIMESTAMP(0),
                 journal_entry_id    INTEGER REFERENCES journal_entries(id) DEFERRABLE INITIALLY DEFERRED,
                 is_reversed         BOOLEAN NOT NULL DEFAULT false,
                 reversed_at         TIMESTAMP(0),
@@ -1315,24 +1268,7 @@ return new class extends Migration
         $this->createPreYearPartition('purchase_returns', 'pre2026', '2026');
         $this->createMonthlyPartitions('purchase_returns', '2026');
 
-        DB::statement(<<<'SQL'
-            INSERT INTO purchase_returns (
-                id, return_code, return_date, purchase_receive_id, supplier_id,
-                branch_id, warehouse_id, sub_total, discount_amount, tax_amount,
-                total_amount, status, journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                notes, reason, created_by, created_at, updated_at, deleted_at
-            )
-            OVERRIDING SYSTEM VALUE
-            SELECT
-                id, return_code, return_date, purchase_receive_id, supplier_id,
-                branch_id, warehouse_id, sub_total, discount_amount, tax_amount,
-                total_amount, status, journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                notes, reason, created_by, created_at, updated_at, deleted_at
-            FROM purchase_returns_unpartitioned
-            ORDER BY return_date, id
-        SQL);
+        $this->safeCopyData('purchase_returns', 'purchase_returns_unpartitioned', 'return_date');
 
         // ── Flush deferred FK triggers before creating indexes ──
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
@@ -1494,32 +1430,7 @@ return new class extends Migration
         $this->createPreYearPartition('damage_invoices', 'pre2026', '2026');
         $this->createMonthlyPartitions('damage_invoices', '2026');
 
-        DB::statement(<<<'SQL'
-            INSERT INTO damage_invoices (
-                id, damage_code, damage_date, warehouse_id, sales_return_id,
-                branch_id, total_value, status, damage_type,
-                reason, reason_code, reason_detail, journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                created_by, witness_employee_id, accountable_employee_id,
-                recovery_amount, employee_ledger_entry_id, recovery_journal_entry_id,
-                submitted_by, submitted_at, approved_by, approved_at,
-                approval_rejected_by, approval_rejected_at, approval_notes,
-                created_at, updated_at, deleted_at
-            )
-            OVERRIDING SYSTEM VALUE
-            SELECT
-                id, damage_code, damage_date, warehouse_id, sales_return_id,
-                branch_id, total_value, status, damage_type,
-                reason, reason_code, reason_detail, journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                created_by, witness_employee_id, accountable_employee_id,
-                recovery_amount, employee_ledger_entry_id, recovery_journal_entry_id,
-                submitted_by, submitted_at, approved_by, approved_at,
-                approval_rejected_by, approval_rejected_at, approval_notes,
-                created_at, updated_at, deleted_at
-            FROM damage_invoices_unpartitioned
-            ORDER BY damage_date, id
-        SQL);
+        $this->safeCopyData('damage_invoices', 'damage_invoices_unpartitioned', 'damage_date');
 
         // ── Flush deferred FK triggers before creating indexes ──
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
@@ -1755,26 +1666,7 @@ return new class extends Migration
         $this->createPreYearPartition('manual_journals', 'pre2026', '2026');
         $this->createMonthlyPartitions('manual_journals', '2026');
 
-        DB::statement(<<<'SQL'
-            INSERT INTO manual_journals (
-                id, journal_code, journal_date, branch_id, description,
-                total_debit, total_credit, status, journal_entry_id,
-                created_by, reversed_by, reversed_at, reverse_reason,
-                deleted_at, created_at, updated_at,
-                submitted_by, submitted_at, approved_by, approved_at,
-                approval_comments, rejected_by, rejected_at
-            )
-            OVERRIDING SYSTEM VALUE
-            SELECT
-                id, journal_code, journal_date, branch_id, description,
-                total_debit, total_credit, status, journal_entry_id,
-                created_by, reversed_by, reversed_at, reverse_reason,
-                deleted_at, created_at, updated_at,
-                submitted_by, submitted_at, approved_by, approved_at,
-                approval_comments, rejected_by, rejected_at
-            FROM manual_journals_unpartitioned
-            ORDER BY journal_date, id
-        SQL);
+        $this->safeCopyData('manual_journals', 'manual_journals_unpartitioned', 'journal_date');
 
         // ── Flush deferred FK triggers before creating indexes ──
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
