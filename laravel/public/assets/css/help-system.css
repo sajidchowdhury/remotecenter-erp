@@ -1,0 +1,1254 @@
+/* =========================================================================
+   Help System CSS — Phase 2 scaffold.
+   Scoped to .help-* classes. Additive — does NOT touch existing styles.
+   Phase 8 will polish to premium gradients/motion. For now: visible + clean.
+   ========================================================================= */
+
+/* ----- Floating help button (Door 1) ----- */
+.help-fab {
+    position: fixed;
+    bottom: 64px;            /* sits above the footer pill */
+    right: 20px;
+    z-index: 1035;           /* below Bootstrap offcanvas backdrop (1040) */
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: none;
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: #fff;
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 8px 24px -6px rgba(245, 158, 11, 0.5);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.help-fab:hover, .help-fab:focus-visible {
+    transform: translateY(-2px) scale(1.05);
+    box-shadow: 0 12px 28px -6px rgba(245, 158, 11, 0.6);
+    outline: none;
+}
+.help-fab:focus-visible {
+    box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.3), 0 8px 24px -6px rgba(245, 158, 11, 0.5);
+}
+@media (max-width: 575.98px) {
+    .help-fab { width: 44px; height: 44px; bottom: 60px; right: 14px; font-size: 1.1rem; }
+}
+
+/* ----- Footer pill bar (Door 2) ----- */
+.help-footer-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 1030;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;        /* let only the pill itself be clickable */
+    background: transparent;
+}
+.help-footer-pill {
+    pointer-events: auto;
+    margin: 0 auto 8px;
+    padding: 7px 18px;
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.75);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: #0f172a;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 -2px 16px -4px rgba(15, 23, 42, 0.12);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    line-height: 1;
+}
+.help-footer-pill:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 -4px 20px -4px rgba(15, 23, 42, 0.18);
+}
+.help-footer-pill__icon { font-size: 1rem; }
+.help-footer-pill__label { white-space: nowrap; }
+@media (max-width: 575.98px) {
+    .help-footer-pill { font-size: 0.8rem; padding: 6px 14px; margin-bottom: 6px; }
+    .help-footer-pill__label { font-size: 0.78rem; }
+}
+
+/* ----- Right offcanvas (shared menu content) ----- */
+.help-offcanvas {
+    width: 420px !important;
+    --help-tint-c1: #475569;
+    --help-tint-c2: #1e293b;
+}
+.help-offcanvas__header {
+    background: linear-gradient(135deg, var(--help-tint-c1), var(--help-tint-c2));
+    color: #fff;
+    border-bottom: none;
+}
+.help-offcanvas__header .offcanvas-title {
+    font-size: 1rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.help-offcanvas__body {
+    padding: 18px 20px;
+    background: #fff;
+}
+@media (max-width: 575.98px) {
+    .help-offcanvas { width: 100% !important; }
+}
+
+/* ----- Module offcanvas (right) ----- */
+.help-module-offcanvas {
+    width: 420px !important;
+    --help-tint-c1: #475569;
+    --help-tint-c2: #1e293b;
+}
+.help-module-offcanvas__header {
+    background: linear-gradient(135deg, var(--help-tint-c1), var(--help-tint-c2));
+    color: #fff;
+    border-bottom: none;
+}
+.help-module-offcanvas__header .offcanvas-title {
+    font-size: 1rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.help-module-offcanvas__body {
+    padding: 18px 20px;
+    background: #fff;
+}
+@media (max-width: 575.98px) {
+    .help-module-offcanvas { width: 100% !important; }
+}
+
+/* ----- Bottom-up module sheet ----- */
+.help-module-sheet {
+    height: auto !important;
+    max-height: 70vh;
+    border-top-left-radius: 16px;
+    border-top-right-radius: 16px;
+}
+.help-module-sheet__header {
+    border-bottom: 1px solid #e2e8f0;
+    padding: 14px 20px;
+}
+.help-module-sheet__header .offcanvas-title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #0f172a;
+}
+.help-module-sheet__body { padding: 16px 20px 24px; }
+.help-module-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+@media (max-width: 575.98px) {
+    .help-module-grid { grid-template-columns: 1fr; }
+}
+.help-module-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #fff;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    position: relative;
+    overflow: hidden;
+}
+.help-module-card::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 5px;
+    background: linear-gradient(180deg, var(--mc1), var(--mc2));
+}
+.help-module-card:hover, .help-module-card:focus-visible {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.15);
+    border-color: var(--mc1);
+    outline: none;
+}
+.help-module-card__icon {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--mc1), var(--mc2));
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+}
+.help-module-card__body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.help-module-card__title-bn { font-weight: 700; font-size: 0.95rem; color: #0f172a; }
+.help-module-card__title-en { font-size: 0.72rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.03em; }
+.help-module-card__tagline { font-size: 0.8rem; color: #475569; margin-top: 4px; line-height: 1.35; }
+.help-module-card__count {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--mc2);
+    background: color-mix(in srgb, var(--mc1) 12%, #fff);
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+
+/* ----- Shared content sections ----- */
+.help-section-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+    margin-bottom: 8px;
+}
+.help-loading-placeholder {
+    display: flex;
+    align-items: center;
+    padding: 32px 0;
+    justify-content: center;
+}
+
+/* ----- Empty-state card ----- */
+.help-empty-state {
+    text-align: center;
+    padding: 32px 16px;
+}
+.help-empty-state__icon {
+    font-size: 2.5rem;
+    color: #94a3b8;
+    margin-bottom: 12px;
+}
+.help-empty-state__title {
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 8px;
+}
+.help-empty-state__text { color: #64748b; margin-bottom: 12px; }
+.help-empty-state__hint code { color: #475569; background: #f1f5f9; padding: 1px 6px; border-radius: 4px; font-size: 0.8em; }
+
+/* ----- Menu content ----- */
+.help-menu-content__header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+.help-menu-content__icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, var(--help-tint-c1, #475569), var(--help-tint-c2, #1e293b));
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    flex: 0 0 auto;
+}
+.help-menu-content__title-bn { font-size: 1.15rem; font-weight: 700; color: #0f172a; margin: 0; }
+.help-menu-content__summary { color: #334155; font-size: 0.92rem; line-height: 1.5; margin-bottom: 16px; }
+.help-menu-content__roles { margin-bottom: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.help-menu-content__section { margin-bottom: 18px; }
+.help-role-chip {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: color-mix(in srgb, var(--help-tint-c1, #475569) 14%, #fff);
+    color: var(--help-tint-c2, #1e293b);
+    border: 1px solid color-mix(in srgb, var(--help-tint-c1, #475569) 24%, #fff);
+}
+.help-icon-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.help-icon-list li { display: flex; align-items: flex-start; gap: 10px; font-size: 0.9rem; color: #334155; }
+.help-icon-list li i { color: var(--help-tint-c1, #475569); margin-top: 3px; font-size: 0.8rem; flex: 0 0 auto; }
+.help-impacts-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.help-impacts-table td { padding: 7px 10px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+.help-impacts-table__who { font-weight: 600; color: #0f172a; width: 32%; border-left: 3px solid var(--help-tint-c1, #475569); }
+.help-impacts-table__what { color: #475569; }
+.help-callout {
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 18px;
+    font-size: 0.88rem;
+}
+.help-callout--caution {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #92400e;
+}
+.help-callout__title { font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+.help-callout ul { padding-left: 18px; margin: 0; }
+.help-related-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.help-related-chip {
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #e2e8f0;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+.help-related-chip:hover { background: #e2e8f0; }
+
+/* ----- Module content ----- */
+.help-module-content__header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.help-module-content__icon {
+    width: 44px; height: 44px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--mc1, #475569), var(--mc2, #1e293b));
+    color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 1.2rem; flex: 0 0 auto;
+}
+.help-module-content__title-bn { font-size: 1.15rem; font-weight: 700; color: #0f172a; margin: 0; }
+.help-module-content__tagline { color: #475569; font-size: 0.9rem; margin-bottom: 18px; line-height: 1.5; }
+.help-module-content__section { margin-bottom: 18px; }
+.help-module-menu-list { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow-y: auto; }
+.help-module-menu-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #fff;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.15s ease, border-color 0.15s ease;
+    font-size: 0.86rem;
+    color: #334155;
+}
+.help-module-menu-item:hover { background: #f8fafc; border-color: var(--mc1, #475569); }
+.help-module-menu-item__icon { color: var(--mc1, #475569); flex: 0 0 auto; font-size: 0.78rem; }
+.help-module-menu-item__label { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; }
+
+/* ----- Reduced motion ----- */
+@media (prefers-reduced-motion: reduce) {
+    .help-fab, .help-footer-pill, .help-module-card, .help-module-menu-item, .help-related-chip {
+        transition: none !important;
+    }
+    .help-fab__pulse { display: none !important; }
+    .help-body--fade-in { animation: none !important; }
+    .help-mermaid-wrap--rendered { animation: none !important; }
+}
+
+/* =========================================================================
+   Phase 4 — Door 1 polish
+   ========================================================================= */
+
+/* ----- FAB idle float + pulse ring ----- */
+.help-fab {
+    animation: help-fab-float 3s ease-in-out infinite;
+}
+@keyframes help-fab-float {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-4px); }
+}
+.help-fab__pulse {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    pointer-events: none;
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.5);
+    animation: help-fab-pulse 2.5s ease-out infinite;
+}
+@keyframes help-fab-pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+    70%  { box-shadow: 0 0 0 14px rgba(245, 158, 11, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .help-fab { animation: none !important; }
+    .help-fab__pulse { animation: none !important; display: none; }
+}
+
+/* ----- Content body fade-in (applied by help.js on each inject) ----- */
+.help-body--fade-in {
+    animation: help-body-fade-in 220ms cubic-bezier(.22, 1, .36, 1);
+}
+@keyframes help-body-fade-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ----- Menu content: summary card (tinted to module colour) ----- */
+.help-menu-content__summary-card {
+    background: color-mix(in srgb, var(--help-tint-c1, #475569) 8%, #fff);
+    border: 1px solid color-mix(in srgb, var(--help-tint-c1, #475569) 20%, #fff);
+    border-left: 4px solid var(--help-tint-c1, #475569);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+}
+.help-menu-content__summary-card .help-menu-content__summary { margin: 0; }
+
+/* ----- Menu content: Mermaid block ----- */
+.help-mermaid-wrap {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 16px 12px;
+    overflow-x: auto;
+    text-align: center;
+    min-height: 60px;
+}
+.help-mermaid-block {
+    margin: 0;
+    font-family: inherit;
+    background: transparent;
+}
+.help-mermaid-block--error {
+    color: #b91c1c;
+    font-size: 0.8rem;
+    padding: 8px;
+}
+.help-mermaid-wrap--rendered {
+    animation: help-mermaid-fade-in 350ms cubic-bezier(.22, 1, .36, 1);
+}
+@keyframes help-mermaid-fade-in {
+    from { opacity: 0; transform: scale(0.97); }
+    to   { opacity: 1; transform: scale(1); }
+}
+
+/* ----- Menu content: footer (updated_at + key) ----- */
+.help-menu-content__footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 20px;
+    padding-top: 12px;
+    border-top: 1px solid #e2e8f0;
+    font-size: 0.72rem;
+    color: #94a3b8;
+}
+.help-menu-content__updated i { margin-right: 3px; }
+.help-menu-content__keyhint code {
+    color: #64748b;
+    background: #f1f5f9;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 0.85em;
+}
+
+/* ----- Related chip: friendlier hover (slight tint to module colour) ----- */
+.help-related-chip:hover {
+    background: color-mix(in srgb, var(--help-tint-c1, #475569) 12%, #f1f5f9);
+    border-color: var(--help-tint-c1, #475569);
+    color: var(--help-tint-c2, #1e293b);
+}
+
+/* ----- Offcanvas slide-in polish (Bootstrap already animates; this adds a subtle header glow) ----- */
+.help-offcanvas__header::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: -1px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+}
+.help-offcanvas__header { position: relative; }
+
+/* ----- Mobile: FAB tap target + offcanvas full-screen tweaks ----- */
+@media (max-width: 575.98px) {
+    .help-menu-content__footer { font-size: 0.68rem; }
+    .help-mermaid-wrap { padding: 12px 8px; }
+}
+
+/* =========================================================================
+   Phase 5 — Door 2 polish (footer pill, module sheet, module offcanvas,
+   content-swap back bar + breadcrumb, module content intro/diagram)
+   ========================================================================= */
+
+/* ----- §11.1 sticky-footer rule: lift the existing ERP footer above the
+   help pill so the ~40px pill does not visually overlap it. Only applies on
+   authed pages (this stylesheet is loaded only then). Targets the sticky page
+   footer (.mt-auto). Degrades gracefully on browsers without :has(). ----- */
+body:has(.help-footer-bar) footer.mt-auto { margin-bottom: 44px; }
+
+/* Hide the entire help UI when printing (pill, FAB, offcanvas backdrops). */
+@media print {
+    .help-footer-bar, .help-fab, .help-offcanvas, .help-module-offcanvas,
+    .help-module-sheet, .offcanvas-backdrop { display: none !important; }
+}
+
+/* ----- Module sheet: card hover lift (-3px) + gradient brighten (§6.3) ----- */
+.help-module-card:hover, .help-module-card:focus-visible {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 24px -6px rgba(15, 23, 42, 0.2);
+}
+.help-module-card:hover .help-module-card__icon,
+.help-module-card:focus-visible .help-module-card__icon {
+    filter: brightness(1.08);
+}
+
+/* ----- Module offcanvas header glow (mirrors help-offcanvas) ----- */
+.help-module-offcanvas__header { position: relative; }
+.help-module-offcanvas__header::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: -1px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+}
+
+/* ----- Back-to-module bar + breadcrumb (inside the menu offcanvas, §4.3) ----- */
+.help-offcanvas__back {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 16px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+}
+.help-offcanvas__back[hidden] { display: none; }
+.help-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border: 1px solid color-mix(in srgb, var(--help-tint-c1, #475569) 40%, #fff);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--help-tint-c2, #1e293b);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+.help-back-btn:hover {
+    background: color-mix(in srgb, var(--help-tint-c1, #475569) 10%, #fff);
+    transform: translateX(-2px);
+}
+.help-breadcrumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.74rem;
+    color: #64748b;
+    max-width: 62%;
+}
+.help-breadcrumb__module {
+    font-weight: 600;
+    color: var(--help-tint-c2, #1e293b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.help-breadcrumb__sep {
+    font-size: 0.6rem;
+    color: #94a3b8;
+    flex: 0 0 auto;
+}
+.help-breadcrumb__menu {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ----- Module content: intro paragraph (tinted card, §5.2) ----- */
+.help-module-content__intro {
+    color: #334155;
+    font-size: 0.92rem;
+    line-height: 1.6;
+    margin-bottom: 18px;
+    padding: 12px 14px;
+    background: color-mix(in srgb, var(--mc1, #475569) 6%, #fff);
+    border-left: 3px solid var(--mc1, #475569);
+    border-radius: 0 8px 8px 0;
+}
+
+/* ----- Module menu item: two-line layout (friendly label + raw key) ----- */
+.help-module-menu-item__label {
+    font-family: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #0f172a;
+}
+.help-module-menu-item__key {
+    width: 100%;
+    margin-top: 2px;
+    padding-left: 22px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.68rem;
+    color: #94a3b8;
+}
+.help-module-menu-item:hover .help-module-menu-item__key { color: #64748b; }
+
+/* ----- Reduced motion: disable Phase 5 transitions ----- */
+@media (prefers-reduced-motion: reduce) {
+    .help-back-btn { transition: none !important; }
+    .help-module-card:hover, .help-module-card:focus-visible { transform: none !important; }
+}
+
+/* ----- Mobile: back bar stacks, breadcrumb wraps ----- */
+@media (max-width: 575.98px) {
+    .help-offcanvas__back { padding: 8px 12px; gap: 6px; }
+    .help-back-btn { font-size: 0.74rem; padding: 4px 10px; }
+    .help-breadcrumb { font-size: 0.7rem; max-width: 100%; }
+    .help-module-menu-item__key { font-size: 0.62rem; }
+}
+
+/* =========================================================================
+   Phase 8 — Visual Polish & Responsive Pass
+   §6.2 premium theme (rounded-2xl, refined gradients/shadows/glassmorphism),
+   §6.3 motion (spring-ease standardised, content-swap fade-out→fade-in),
+   §8.2 mobile tap targets ≥44px, focus-visible rings, reduced-motion guard,
+   focus-trap affordance (JS-driven; CSS reserves focus-visible styling).
+   All additive. Scoped to .help-*. Degrades gracefully on older browsers
+   (color-mix, backdrop-filter, :focus-visible are all progressive enhancements).
+   ========================================================================= */
+
+/* ----- 8.1 Premium theme: rounded-2xl (16px) on cards + content blocks ----- */
+.help-module-card { border-radius: 16px; }
+.help-module-card__icon { border-radius: 12px; }
+.help-menu-content__icon { border-radius: 12px; }
+.help-module-content__icon { border-radius: 12px; }
+.help-menu-content__summary-card { border-radius: 12px; }
+.help-callout { border-radius: 12px; }
+.help-mermaid-wrap { border-radius: 12px; }
+.help-module-menu-item { border-radius: 10px; }
+.help-related-chip { border-radius: 999px; }     /* pill chips */
+.help-role-chip { border-radius: 999px; }
+.help-back-btn { border-radius: 999px; }
+.help-module-sheet {
+    border-top-left-radius: 20px;
+    border-top-right-radius: 20px;
+}
+.help-offcanvas__back { border-radius: 0; }       /* full-width bar, no radius */
+
+/* ----- 8.1 Premium shadows + gradient brighten on hover ----- */
+.help-module-card {
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.help-module-card:hover, .help-module-card:focus-visible {
+    box-shadow: 0 14px 30px -8px rgba(15, 23, 42, 0.28), 0 4px 10px -4px rgba(15, 23, 42, 0.1);
+}
+.help-module-card:hover .help-module-card__icon,
+.help-module-card:focus-visible .help-module-card__icon {
+    filter: brightness(1.12) saturate(1.1);
+}
+.help-menu-content__summary-card {
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+/* Subtle card lift on the menu/module content icon for a premium feel */
+.help-menu-content__icon, .help-module-content__icon {
+    box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.25);
+}
+
+/* ----- 8.1 Glassmorphism enhancement (footer pill + sheet header) ----- */
+.help-footer-pill {
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    box-shadow: 0 -2px 20px -6px rgba(15, 23, 42, 0.15),
+                inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    border-color: rgba(255, 255, 255, 0.5);
+}
+.help-module-sheet__header {
+    background: rgba(248, 250, 252, 0.85);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+/* ----- 8.1 Standardise spring-ease motion (cubic-bezier(.22,1,.36,1)) ----- */
+.help-fab, .help-footer-pill, .help-module-card, .help-module-menu-item,
+.help-related-chip, .help-back-btn {
+    transition: transform 280ms cubic-bezier(.22, 1, .36, 1),
+                box-shadow 280ms cubic-bezier(.22, 1, .36, 1),
+                background 200ms ease,
+                border-color 200ms ease,
+                color 200ms ease,
+                filter 200ms ease;
+}
+
+/* ----- 8.1 Content-swap fade-OUT (120ms) → fade-IN (200ms) -----
+   help.js adds .help-body--fade-out before swapping content, then removes it
+   and re-adds .help-body--fade-in (defined in Phase 4) on the new content.
+   The keyframe keeps opacity:0 (forwards) so the old content stays hidden
+   during the 120ms until the swap. */
+.help-body--fade-out {
+    animation: help-body-fade-out 120ms cubic-bezier(.22, 1, .36, 1) forwards;
+}
+@keyframes help-body-fade-out {
+    from { opacity: 1; transform: translateY(0); }
+    to   { opacity: 0; transform: translateY(-6px); }
+}
+
+/* ----- 8.2 Focus-visible rings (keyboard navigation) -----
+   Distinct, tinted outline on every interactive help element so keyboard
+   users always see where focus is. Uses the module tint where available. */
+.help-fab:focus-visible,
+.help-footer-pill:focus-visible,
+.help-module-card:focus-visible,
+.help-module-menu-item:focus-visible,
+.help-related-chip:focus-visible,
+.help-back-btn:focus-visible,
+.help-offcanvas .btn-close:focus-visible,
+.help-module-offcanvas .btn-close:focus-visible,
+.help-module-sheet .btn-close:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--help-tint-c1, #475569) 55%, #fff);
+    outline-offset: 2px;
+    border-radius: inherit;
+}
+/* Module cards / menu items tint to their own colour (--mc1) not the offcanvas tint */
+.help-module-card:focus-visible,
+.help-module-menu-item:focus-visible {
+    outline-color: color-mix(in srgb, var(--mc1, #475569) 55%, #fff);
+}
+
+/* ----- 8.2 Mobile tap targets ≥44px (WCAG 2.5.5) -----
+   Ensures every interactive element is comfortably tappable at 360/414px. */
+@media (max-width: 575.98px) {
+    .help-footer-pill { min-height: 44px; }
+    .help-module-card { min-height: 44px; padding: 12px; }
+    .help-module-menu-item { min-height: 44px; padding: 11px 12px; }
+    .help-back-btn { min-height: 40px; }
+    /* Enlarge the close (×) hit area on touch */
+    .help-module-sheet .btn-close,
+    .help-offcanvas .btn-close,
+    .help-module-offcanvas .btn-close {
+        min-width: 44px;
+        min-height: 44px;
+        background-size: 1.1em;
+    }
+}
+
+/* ----- 8.2 Mobile: bottom sheet becomes a true bottom drawer -----
+   Taller max-height (85vh) so the 8 module cards are reachable without
+   excessive scroll; rounded top corners; slightly tighter padding. */
+@media (max-width: 575.98px) {
+    .help-module-sheet {
+        max-height: 85vh;
+        border-top-left-radius: 18px;
+        border-top-right-radius: 18px;
+    }
+    .help-module-sheet__header { padding: 12px 16px; }
+    .help-module-sheet__body { padding: 12px 16px 20px; }
+}
+
+/* ----- 8.2 Cross-browser: ensure offcanvas fills viewport height on mobile -----
+   Guarantees no content peeks behind a full-screen drawer (Chrome/Firefox/Edge). */
+@media (max-width: 575.98px) {
+    .help-offcanvas, .help-module-offcanvas {
+        height: 100% !important;
+        max-height: 100vh !important;
+    }
+    /* Body content scrolls independently; header + back bar stay fixed */
+    .help-offcanvas__body, .help-module-offcanvas__body {
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        flex: 1 1 auto;
+    }
+}
+
+/* ----- 8.2 Module offcanvas: stack as flex column so the body scrolls ----- */
+.help-offcanvas, .help-module-offcanvas {
+    display: flex;
+    flex-direction: column;
+}
+
+/* ----- 8.2 Print: already hidden in Phase 5; ensure backdrops also vanish ----- */
+@media print {
+    .help-offcanvas__back { display: none !important; }
+}
+
+/* ----- 8.2 Comprehensive prefers-reduced-motion guard (FINAL, overrides all) -----
+   Every animation + transition in the help system collapses to instant show/hide.
+   Listed exhaustively so no Phase-2/4/5/8 motion survives this guard. */
+@media (prefers-reduced-motion: reduce) {
+    .help-fab,
+    .help-fab__pulse,
+    .help-footer-pill,
+    .help-module-card,
+    .help-module-menu-item,
+    .help-related-chip,
+    .help-back-btn,
+    .help-menu-content__icon,
+    .help-module-content__icon,
+    .help-offcanvas,
+    .help-module-offcanvas,
+    .help-module-sheet {
+        animation: none !important;
+        transition: none !important;
+    }
+    .help-body--fade-in,
+    .help-body--fade-out,
+    .help-mermaid-wrap--rendered {
+        animation: none !important;
+    }
+    .help-module-card:hover, .help-module-card:focus-visible {
+        transform: none !important;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+    }
+}
+
+/* =========================================================================
+   Phase 9 — Interactive Niceties
+   §9.1 in-guide search (module sheet), §9.2 recently-viewed popover
+   (★ button beside footer pill + localStorage), §9.4 empty-state
+   illustration + mailto, §9.5 print button (menu offcanvas). All additive,
+   scoped to .help-*. Degrades gracefully (localStorage wrapped in try/catch
+   in help.js; no-console-errors is an AC).
+   ========================================================================= */
+
+/* ----- 9.1 In-guide search box (top of module sheet) ----- */
+.help-search {
+    position: relative;
+    margin-bottom: 14px;
+}
+.help-search__input {
+    width: 100%;
+    padding: 10px 38px 10px 36px;
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    background: #fff;
+    color: #0f172a;
+    font-size: 0.9rem;
+    transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+.help-search__input::placeholder { color: #94a3b8; }
+.help-search__input:focus {
+    outline: none;
+    border-color: var(--help-tint-c1, #475569);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--help-tint-c1, #475569) 18%, #fff);
+}
+.help-search__icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    font-size: 0.85rem;
+    pointer-events: none;
+}
+.help-search__clear {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: 50%;
+    background: #f1f5f9;
+    color: #64748b;
+    font-size: 0.72rem;
+    cursor: pointer;
+    display: none;            /* shown by JS when there is text */
+    align-items: center;
+    justify-content: center;
+    transition: background 150ms ease, color 150ms ease;
+}
+.help-search__clear:hover { background: #e2e8f0; color: #0f172a; }
+.help-search__clear:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--help-tint-c1, #475569) 55%, #fff);
+    outline-offset: 1px;
+}
+
+/* ----- 9.1 Search results (matching menus, shown below the grid) ----- */
+.help-search-results {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid #e2e8f0;
+    display: none;            /* shown by JS when there are matches */
+}
+.help-search-results__label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+    margin-bottom: 8px;
+}
+.help-search-results__list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 40vh;
+    overflow-y: auto;
+}
+.help-search-result {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+    cursor: pointer;
+    text-align: left;
+    font-size: 0.85rem;
+    color: #334155;
+    transition: background 150ms ease, border-color 150ms ease, transform 200ms cubic-bezier(.22,1,.36,1);
+    min-height: 44px;
+}
+.help-search-result:hover, .help-search-result:focus-visible {
+    background: #f8fafc;
+    border-color: var(--sr-c1, #475569);
+    transform: translateX(2px);
+    outline: none;
+}
+.help-search-result:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--sr-c1, #475569) 55%, #fff);
+    outline-offset: 2px;
+}
+.help-search-result__icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--sr-c1, #475569), var(--sr-c2, #1e293b));
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    flex: 0 0 auto;
+}
+.help-search-result__body { flex: 1 1 auto; min-width: 0; }
+.help-search-result__label { font-weight: 600; color: #0f172a; }
+.help-search-result__meta {
+    font-size: 0.7rem;
+    color: #94a3b8;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.help-search-results__empty {
+    padding: 18px 12px;
+    text-align: center;
+    color: #64748b;
+    font-size: 0.85rem;
+}
+
+/* ----- 9.2 Recently-viewed ★ button + popover ----- */
+.help-recent-btn {
+    pointer-events: auto;
+    width: 36px;
+    height: 36px;
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: #475569;
+    font-size: 0.9rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 150ms ease, color 150ms ease, transform 200ms cubic-bezier(.22,1,.36,1);
+    margin-bottom: 8px;
+}
+.help-recent-btn:hover, .help-recent-btn:focus-visible {
+    background: #fff;
+    color: #f59e0b;          /* amber star when active */
+    transform: scale(1.08);
+    outline: none;
+}
+.help-recent-btn:focus-visible {
+    outline: 3px solid rgba(245, 158, 11, 0.45);
+    outline-offset: 2px;
+}
+.help-recent-btn[aria-expanded="true"] { color: #f59e0b; }
+@media (max-width: 575.98px) {
+    .help-recent-btn { width: 40px; height: 40px; }
+}
+
+/* The footer bar lays out pill + star side-by-side */
+.help-footer-bar { gap: 8px; padding: 0 12px; align-items: flex-end; }
+
+.help-recent-popover {
+    position: fixed;
+    bottom: 56px;
+    right: 16px;
+    z-index: 1040;            /* above the footer bar (1030), below offcanvas backdrop (1040→1045 ok) */
+    width: 300px;
+    max-width: calc(100vw - 32px);
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.28);
+    display: none;            /* shown by JS */
+    overflow: hidden;
+}
+.help-recent-popover--open { display: block; animation: help-recent-pop-in 200ms cubic-bezier(.22,1,.36,1); }
+@keyframes help-recent-pop-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.97); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.help-recent-popover__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+.help-recent-popover__title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #0f172a;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.help-recent-popover__clear {
+    border: none;
+    background: transparent;
+    color: #64748b;
+    font-size: 0.72rem;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 6px;
+}
+.help-recent-popover__clear:hover { color: #b91c1c; background: #fef2f2; }
+.help-recent-popover__list {
+    max-height: 320px;
+    overflow-y: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.help-recent-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+    width: 100%;
+    font-size: 0.84rem;
+    color: #334155;
+    transition: background 150ms ease;
+    min-height: 40px;
+}
+.help-recent-item:hover, .help-recent-item:focus-visible {
+    background: #f1f5f9;
+    outline: none;
+}
+.help-recent-item:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--ri-c1, #475569) 55%, #fff);
+    outline-offset: -2px;
+}
+.help-recent-item__icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, var(--ri-c1, #475569), var(--ri-c2, #1e293b));
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.62rem;
+    flex: 0 0 auto;
+}
+.help-recent-item__body { flex: 1 1 auto; min-width: 0; }
+.help-recent-item__label { font-weight: 600; color: #0f172a; display: block; }
+.help-recent-item__key {
+    font-size: 0.66rem;
+    color: #94a3b8;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.help-recent-popover__empty {
+    padding: 22px 14px;
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.82rem;
+}
+.help-recent-popover__empty i { font-size: 1.6rem; display: block; margin-bottom: 6px; color: #cbd5e1; }
+@media (max-width: 575.98px) {
+    .help-recent-popover { right: 8px; width: calc(100vw - 16px); bottom: 60px; }
+}
+
+/* ----- 9.4 Empty-state illustration + mailto ----- */
+.help-empty-state__illustration {
+    width: 72px;
+    height: 72px;
+    margin: 0 auto 14px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #fef3c7, #fde68a);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #b45309;
+    font-size: 1.9rem;
+    box-shadow: 0 6px 18px -6px rgba(180, 83, 9, 0.35);
+}
+.help-empty-state__mailto {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 12px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: #fff !important;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: 0 4px 12px -4px rgba(245, 158, 11, 0.5);
+    transition: transform 200ms cubic-bezier(.22,1,.36,1), box-shadow 200ms ease;
+}
+.help-empty-state__mailto:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px -4px rgba(245, 158, 11, 0.6);
+    color: #fff;
+}
+.help-empty-state__mailto:focus-visible {
+    outline: 3px solid rgba(245, 158, 11, 0.45);
+    outline-offset: 2px;
+}
+
+/* ----- 9.5 Print button (in the menu offcanvas back bar) ----- */
+.help-print-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border: 1px solid color-mix(in srgb, var(--help-tint-c1, #475569) 40%, #fff);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--help-tint-c2, #1e293b);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 150ms ease, transform 200ms cubic-bezier(.22,1,.36,1);
+}
+.help-print-btn:hover {
+    background: color-mix(in srgb, var(--help-tint-c1, #475569) 10%, #fff);
+    transform: translateY(-1px);
+}
+.help-print-btn:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--help-tint-c1, #475569) 55%, #fff);
+    outline-offset: 2px;
+}
+.help-offcanvas__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 8px 16px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+}
+.help-offcanvas__actions[hidden] { display: none; }
+@media (max-width: 575.98px) {
+    .help-print-btn { font-size: 0.74rem; padding: 4px 10px; min-height: 40px; }
+}
+
+/* ----- 9 Reduced-motion guard ----- */
+@media (prefers-reduced-motion: reduce) {
+    .help-search__input,
+    .help-search__clear,
+    .help-recent-btn,
+    .help-recent-popover--open,
+    .help-recent-item,
+    .help-empty-state__mailto,
+    .help-print-btn,
+    .help-search-result {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+/* ----- Page-level ? help trigger (data-page-help) ----- */
+/* Small circular button that can be placed in any page header.
+   Uses data-page-help="menu.key" attribute; help.js auto-wires clicks. */
+[data-page-help] {
+    cursor: pointer;
+    transition: transform 200ms ease, box-shadow 200ms ease, background 200ms ease;
+}
+[data-page-help]:hover {
+    transform: scale(1.12);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+}
+[data-page-help]:focus-visible {
+    outline: 2px solid rgba(255,255,255,0.5);
+    outline-offset: 2px;
+}
+
+/* =========================================================================
+   Fix 1 — Cart page: sticky finalize bar + help footer coexistence.
+   When .sales-pos-sticky-bar.visible is present (cart page), lift the help
+   footer pill and FAB above the finalize bar (~56px tall). The pill sits
+   neatly just above the white bar; the FAB floats higher too.
+   ========================================================================= */
+body:has(.sales-pos-sticky-bar.visible) .help-footer-bar {
+    bottom: 56px;                       /* lift above the finalize bar */
+}
+body:has(.sales-pos-sticky-bar.visible) .help-footer-pill {
+    margin-bottom: 0;                   /* remove extra 8px gap — sits flush above bar */
+    box-shadow: 0 -2px 12px -2px rgba(15, 23, 42, 0.15);
+}
+body:has(.sales-pos-sticky-bar.visible) .help-fab {
+    bottom: 124px;                      /* 56px bar + ~40px pill + 28px gap */
+}
+/* Fallback for browsers without :has() — JS adds a class to body */
+body.help-sticky-bar-active .help-footer-bar { bottom: 56px; }
+body.help-sticky-bar-active .help-footer-pill { margin-bottom: 0; box-shadow: 0 -2px 12px -2px rgba(15, 23, 42, 0.15); }
+body.help-sticky-bar-active .help-fab { bottom: 124px; }
+
+/* =========================================================================
+   Fix 2 — ERP layout pages (challans, invoices, returns): base font is
+   0.875rem on .sc-app, making help offcanvas text too small. Override
+   font-size inside help offcanvas bodies to guarantee readability.
+   ========================================================================= */
+.help-offcanvas__body,
+.help-module-offcanvas__body,
+.help-module-sheet__body {
+    font-size: 0.9375rem;               /* 15px — readable on all layouts */
+    line-height: 1.55;
+}
+/* Ensure action list items, summary text, and section labels are also readable */
+.help-offcanvas__body .help-icon-list li,
+.help-module-offcanvas__body .help-icon-list li {
+    font-size: 0.9375rem;
+}
+.help-offcanvas__body .help-menu-content__summary,
+.help-module-offcanvas__body .help-menu-content__summary {
+    font-size: 0.9375rem;
+}
+.help-offcanvas__body .help-impacts-table,
+.help-module-offcanvas__body .help-impacts-table {
+    font-size: 0.9rem;
+}
+.help-offcanvas__body .help-callout,
+.help-module-offcanvas__body .help-callout {
+    font-size: 0.9rem;
+}
+.help-offcanvas__body .help-section-label,
+.help-module-offcanvas__body .help-section-label {
+    font-size: 0.78rem;
+}

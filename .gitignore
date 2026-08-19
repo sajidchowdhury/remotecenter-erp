@@ -1,0 +1,51 @@
+# ============================================================
+# RC_ERP — Production .gitignore
+# Never commit secrets, dependencies, or generated artifacts.
+# ============================================================
+
+# --- Secrets & local config ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.sql.gz
+
+# --- PHP / Composer ---
+laravel/vendor/
+laravel/.env
+
+# --- Node ---
+laravel/node_modules/
+laravel/package-lock.json
+
+# --- Laravel storage (keep folder structure, ignore contents) ---
+laravel/storage/framework/cache/data/*
+!laravel/storage/framework/cache/data/.gitkeep
+laravel/storage/framework/sessions/*
+!laravel/storage/framework/sessions/.gitkeep
+laravel/storage/framework/views/*
+!laravel/storage/framework/views/.gitkeep
+laravel/storage/logs/*
+!laravel/storage/logs/.gitkeep
+laravel/bootstrap/cache/*.php
+laravel/.phpunit.result.cache
+
+# --- Database dumps (NEVER commit — may contain real data) ---
+*.sql
+*_dump.sql
+*_backup.sql
+pgloader.log
+postgres/data/
+
+# --- Logs ---
+*.log
+logs/
+
+# --- IDE / OS ---
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp

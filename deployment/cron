@@ -1,0 +1,16 @@
+# ============================================================
+# RC_ERP — Crontab entry for the Laravel scheduler
+# ============================================================
+# Install on the production server:
+#   sudo crontab -e -u www-data
+# paste the single line below, save, exit.
+#
+# This runs Laravel's schedule:run every minute, which in turn
+# dispatches the jobs defined in laravel/routes/console.php:
+#   - reports:refresh          every 5 min
+#   - sales:cancel-stale-drafts daily 02:00
+#   - stock:reconcile-drift     daily 03:00
+#   - partition export          quarterly 04:30
+# ============================================================
+
+* * * * * cd /var/www/rcerp/laravel && php artisan schedule:run >> /dev/null 2>&1
