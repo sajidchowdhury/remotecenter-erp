@@ -46,7 +46,9 @@ return new class extends Migration
     public function up(): void
     {
         // ── 1. companies ─────────────────────────────────────────────
-        Schema::create('companies', function (Blueprint $table) {
+        // Guard: 08_consolidation.sql (baseline) may have already created this table.
+        if (!Schema::hasTable('companies')) {
+            Schema::create('companies', function (Blueprint $table) {
             $table->id();
             $table->string('company_code', 20)->unique();       // e.g. "RC-GRP", "RC-PAT"
             $table->string('company_name', 100);                 // e.g. "RC Group Holdings"
@@ -68,10 +70,13 @@ return new class extends Migration
 
             $table->index(['status', 'is_consolidation_parent'], 'idx_co_status_parent');
             $table->index('company_code');
-        });
+            });
+        }
 
         // ── 2. consolidation_runs ────────────────────────────────────
-        Schema::create('consolidation_runs', function (Blueprint $table) {
+        // Guard: 08_consolidation.sql may have already created this table.
+        if (!Schema::hasTable('consolidation_runs')) {
+            Schema::create('consolidation_runs', function (Blueprint $table) {
             $table->id();
             $table->string('run_code', 30)->unique();           // e.g. "CONS-2026-07-001"
             $table->string('name', 100);                         // e.g. "Q2 2026 Consolidation"
@@ -98,10 +103,31 @@ return new class extends Migration
             $table->index('period_from');
             $table->index('period_to');
             $table->index('fiscal_year_id');
-        });
+            });
+        } else {
+            // Table exists from baseline — add the fiscal_year_id FK that the
+            // baseline intentionally omits (fiscal_years is created by
+            // migration 2026_08_10_000004 which runs before this migration).
+            if (Schema::hasTable('fiscal_years')) {
+                $fkExists = collect(DB::select("
+                    SELECT 1 FROM information_schema.table_constraints
+                    WHERE constraint_name = 'fk_consolidation_fy'
+                      AND table_name = 'consolidation_runs'
+                "))->isNotEmpty();
+                if (!$fkExists) {
+                    DB::statement("
+                        ALTER TABLE consolidation_runs
+                        ADD CONSTRAINT fk_consolidation_fy
+                        FOREIGN KEY (fiscal_year_id) REFERENCES fiscal_years(id)
+                        ON DELETE SET NULL
+                    ");
+                }
+            }
+        }
 
         // ── 3. elimination_rules ─────────────────────────────────────
-        Schema::create('elimination_rules', function (Blueprint $table) {
+        if (!Schema::hasTable('elimination_rules')) {
+            Schema::create('elimination_rules', function (Blueprint $table) {
             $table->id();
             $table->string('rule_code', 30)->unique();          // e.g. "ELIM-IC-BAL"
             $table->string('rule_name', 100);                    // e.g. "Intercompany Balance Elimination"
@@ -136,10 +162,12 @@ return new class extends Migration
 
             $table->index(['rule_type', 'is_active'], 'idx_er_type_active');
             $table->index('is_active');
-        });
+            });
+        }
 
         // ── 4. elimination_entries ───────────────────────────────────
-        Schema::create('elimination_entries', function (Blueprint $table) {
+        if (!Schema::hasTable('elimination_entries')) {
+            Schema::create('elimination_entries', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('consolidation_run_id');
             $table->foreign('consolidation_run_id', 'fk_ee_consolidation_run')
@@ -180,22 +208,29 @@ return new class extends Migration
             $table->index(['consolidation_run_id', 'elimination_rule_id'], 'idx_ee_run_rule');
             $table->index('journal_entry_id');
             $table->index(['from_branch_id', 'to_branch_id'], 'idx_ee_branch_pair');
-        });
+            });
+        }
 
         // ── 5. Add company_id to branches ───────────────────────────
-        Schema::table('branches', function (Blueprint $table) {
+        // Guard: 08_consolidation.sql already adds this column + FK + index.
+        if (!Schema::hasColumn('branches', 'company_id')) {
+            Schema::table('branches', function (Blueprint $table) {
             $table->unsignedBigInteger('company_id')->nullable()->after('branch_name');
             $table->foreign('company_id', 'fk_branches_company')
                   ->references('id')->on('companies')->nullOnDelete();
 
             $table->index('company_id', 'idx_branches_company');
-        });
+            });
+        }
 
         // ── 6. Add is_elimination flag to ledgers ───────────────────
-        Schema::table('ledgers', function (Blueprint $table) {
+        // Guard: 08_consolidation.sql already adds this column + index.
+        if (!Schema::hasColumn('ledgers', 'is_elimination')) {
+            Schema::table('ledgers', function (Blueprint $table) {
             $table->boolean('is_elimination')->default(false)->after('is_system');
             $table->index('is_elimination', 'idx_ledgers_elimination');
-        });
+            });
+        }
 
         // ── 7. Drop source CHECK constraint on journal_entries ──────
         // The source column is used as a free-form categorization tag by many
@@ -225,25 +260,13 @@ return new class extends Migration
         $this->seedDefaultEliminationRules();
 
         // ── 11. RLS policies ────────────────────────────────────────
-        foreach (['companies'] as $tbl) {
+        // Idempotent: DROP IF EXISTS before CREATE to survive re-runs.
+        // Note: migration 2026_08_30_000001 later rewrites these into per-verb
+        // policies — these simple admin-only policies are a safe starting point.
+        foreach (['companies', 'consolidation_runs', 'elimination_entries', 'elimination_rules'] as $tbl) {
             DB::statement("ALTER TABLE {$tbl} ENABLE ROW LEVEL SECURITY");
             DB::statement("ALTER TABLE {$tbl} FORCE ROW LEVEL SECURITY");
-            DB::statement("
-                CREATE POLICY {$tbl}_admin_policy ON {$tbl}
-                USING (current_setting('app.is_admin', true) = 'true')
-                WITH CHECK (current_setting('app.is_admin', true) = 'true')
-            ");
-        }
-
-        // Consolidation runs and elimination entries are admin-only
-        // Uses the same RLS pattern as the rest of the project:
-        //   current_setting('app.is_admin', true) = 'true'
-        // The middleware (SetAppBranchId) sets app.is_admin based on the
-        // authenticated user's isAdmin() check, so no need to query the
-        // users table here (which doesn't even have a 'role' column).
-        foreach (['consolidation_runs', 'elimination_entries', 'elimination_rules'] as $tbl) {
-            DB::statement("ALTER TABLE {$tbl} ENABLE ROW LEVEL SECURITY");
-            DB::statement("ALTER TABLE {$tbl} FORCE ROW LEVEL SECURITY");
+            DB::statement("DROP POLICY IF EXISTS {$tbl}_admin_policy ON {$tbl}");
             DB::statement("
                 CREATE POLICY {$tbl}_admin_policy ON {$tbl}
                 USING (current_setting('app.is_admin', true) = 'true')
@@ -369,6 +392,12 @@ return new class extends Migration
     private function seedDefaultCompany(): void
     {
         $sysUserId = DB::table('users')->value('id') ?? 1;
+
+        // Idempotent: skip if RC-GRP already exists (baseline may have seeded it)
+        $existing = DB::table('companies')->where('company_code', 'RC-GRP')->first();
+        if ($existing) {
+            return;
+        }
 
         // Create the default/parent company
         $companyId = DB::table('companies')->insertGetId([
