@@ -31,10 +31,12 @@ laravel/storage/logs/*
 laravel/bootstrap/cache/*.php
 laravel/.phpunit.result.cache
 
-# --- Database dumps (NEVER commit — may contain real data) ---
-*.sql
+# --- Database data dumps (NEVER commit — may contain real customer data) ---
+# Only ignore DUMP/BACKUP files. Schema .sql files in laravel/database/sql/
+# and postgres/init/ ARE committed (they define the schema, not data).
 *_dump.sql
 *_backup.sql
+osudlagb_remotecenter.sql
 pgloader.log
 postgres/data/
 
