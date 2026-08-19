@@ -62,20 +62,36 @@ return new class extends Migration
         }
 
         // ── 2. Add the 7 approval audit columns ──────────────────────────
+        // Guard: columns may already exist from baseline 05_purchase.sql
         // Mirrors the manual_journals layout from 2026_08_10_000001 L110-121.
         // All nullable — null for rows that have never been submitted.
         Schema::table('purchase_orders', function (Blueprint $table) {
-            $table->unsignedBigInteger('submitted_by')->nullable()->after('created_by');
-            $table->timestamp('submitted_at')->nullable()->after('submitted_by');
-            $table->unsignedBigInteger('approved_by')->nullable()->after('submitted_at');
-            $table->timestamp('approved_at')->nullable()->after('approved_by');
-            $table->text('approval_comments')->nullable()->after('approved_at');
-            $table->unsignedBigInteger('rejected_by')->nullable()->after('approval_comments');
-            $table->timestamp('rejected_at')->nullable()->after('rejected_by');
+            if (!Schema::hasColumn('purchase_orders', 'submitted_by')) {
+                $table->unsignedBigInteger('submitted_by')->nullable()->after('created_by');
+            }
+            if (!Schema::hasColumn('purchase_orders', 'submitted_at')) {
+                $table->timestamp('submitted_at')->nullable()->after('submitted_by');
+            }
+            if (!Schema::hasColumn('purchase_orders', 'approved_by')) {
+                $table->unsignedBigInteger('approved_by')->nullable()->after('submitted_at');
+            }
+            if (!Schema::hasColumn('purchase_orders', 'approved_at')) {
+                $table->timestamp('approved_at')->nullable()->after('approved_by');
+            }
+            if (!Schema::hasColumn('purchase_orders', 'approval_comments')) {
+                $table->text('approval_comments')->nullable()->after('approved_at');
+            }
+            if (!Schema::hasColumn('purchase_orders', 'rejected_by')) {
+                $table->unsignedBigInteger('rejected_by')->nullable()->after('approval_comments');
+            }
+            if (!Schema::hasColumn('purchase_orders', 'rejected_at')) {
+                $table->timestamp('rejected_at')->nullable()->after('rejected_by');
+            }
 
             // Index for the approval queue filter (status='submitted' + submitted_at ordering).
-            $table->index('status');
-            $table->index(['status', 'submitted_at'], 'idx_po_submitted');
+            if (!collect(DB::select("SELECT 1 FROM pg_indexes WHERE tablename='purchase_orders' AND indexname='idx_po_submitted'"))->count()) {
+                $table->index(['status', 'submitted_at'], 'idx_po_submitted');
+            }
         });
 
         // ── 3. Seed default approval workflow for purchase_orders ─────────

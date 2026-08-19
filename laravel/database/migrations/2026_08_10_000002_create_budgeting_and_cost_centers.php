@@ -25,6 +25,8 @@ return new class extends Migration
     public function up(): void
     {
         // ── 1. budgets ──────────────────────────────────────────────────
+        // Guard: table may already exist from baseline 08_budgeting_and_dimensions.sql
+        if (!Schema::hasTable('budgets')) {
         Schema::create('budgets', function (Blueprint $table) {
             $table->id();
             $table->string('name', 150);
@@ -44,8 +46,11 @@ return new class extends Migration
             $table->index(['fiscal_year', 'branch_id'], 'idx_budgets_year_branch');
             $table->index(['status', 'fiscal_year'], 'idx_budgets_status_year');
         });
+        } // end guard budgets
 
         // ── 2. budget_lines ─────────────────────────────────────────────
+        // Guard: table may already exist from baseline 08_budgeting_and_dimensions.sql
+        if (!Schema::hasTable('budget_lines')) {
         Schema::create('budget_lines', function (Blueprint $table) {
             $table->id();
             $table->foreignId('budget_id')->constrained()->cascadeOnDelete();
@@ -58,8 +63,11 @@ return new class extends Migration
             $table->unique(['budget_id', 'ledger_id', 'period'], 'uq_bl_budget_ledger_period');
             $table->index(['ledger_id', 'period'], 'idx_bl_ledger_period');
         });
+        } // end guard budget_lines
 
         // ── 3. dimensions ───────────────────────────────────────────────
+        // Guard: table may already exist from baseline 08_budgeting_and_dimensions.sql
+        if (!Schema::hasTable('dimensions')) {
         Schema::create('dimensions', function (Blueprint $table) {
             $table->id();
             $table->string('name', 100);
@@ -74,8 +82,11 @@ return new class extends Migration
 
             $table->index(['type', 'is_active'], 'idx_dim_type_active');
         });
+        } // end guard dimensions
 
         // ── 4. dimension_values ─────────────────────────────────────────
+        // Guard: table may already exist from baseline 08_budgeting_and_dimensions.sql
+        if (!Schema::hasTable('dimension_values')) {
         Schema::create('dimension_values', function (Blueprint $table) {
             $table->id();
             $table->foreignId('dimension_id')->constrained()->cascadeOnDelete();
@@ -90,25 +101,29 @@ return new class extends Migration
             $table->index(['dimension_id', 'is_active'], 'idx_dv_dim_active');
             $table->index('branch_id');
         });
+        } // end guard dimension_values
 
         // Partial unique index: prevents duplicate active codes within a dimension.
         // Standard UNIQUE(dimension_id, code, deleted_at) fails on PostgreSQL because
         // NULL != NULL, so two rows with the same (dimension_id, code) and deleted_at=NULL
         // would both be allowed. A partial index WHERE deleted_at IS NULL solves this.
         DB::statement("
-            CREATE UNIQUE INDEX uq_dv_dim_code_active
+            CREATE UNIQUE INDEX IF NOT EXISTS uq_dv_dim_code_active
             ON dimension_values (dimension_id, code)
             WHERE deleted_at IS NULL
         ");
 
         // ── 5. Add dimension_value_id to journal_lines ──────────────────
+        // Guard: column may already exist from baseline 02_accounting.sql
         Schema::table('journal_lines', function (Blueprint $table) {
+            if (!Schema::hasColumn('journal_lines', 'dimension_value_id')) {
             $table->unsignedBigInteger('dimension_value_id')->nullable()->after('memo');
             $table->foreign('dimension_value_id', 'fk_jl_dim_value')
                   ->references('id')->on('dimension_values')
                   ->nullOnDelete();
 
             $table->index('dimension_value_id', 'idx_jl_dim_value');
+            } // end guard dimension_value_id
         });
 
         // ── 6. Create budget_vs_actual view ─────────────────────────────
@@ -162,9 +177,11 @@ return new class extends Migration
         ");
 
         // ── 7. RLS policies for branch-scoped tables ────────────────────
+        // Guard: policies may already exist from baseline 08_budgeting_and_dimensions.sql
         foreach (['budgets'] as $tbl) {
             DB::statement("ALTER TABLE {$tbl} ENABLE ROW LEVEL SECURITY");
             DB::statement("ALTER TABLE {$tbl} FORCE ROW LEVEL SECURITY");
+            DB::statement("DROP POLICY IF EXISTS {$tbl}_branch_policy ON {$tbl}");
             DB::statement("
                 CREATE POLICY {$tbl}_branch_policy ON {$tbl}
                 USING (
@@ -178,6 +195,7 @@ return new class extends Migration
         foreach (['dimension_values'] as $tbl) {
             DB::statement("ALTER TABLE {$tbl} ENABLE ROW LEVEL SECURITY");
             DB::statement("ALTER TABLE {$tbl} FORCE ROW LEVEL SECURITY");
+            DB::statement("DROP POLICY IF EXISTS {$tbl}_branch_policy ON {$tbl}");
             DB::statement("
                 CREATE POLICY {$tbl}_branch_policy ON {$tbl}
                 USING (

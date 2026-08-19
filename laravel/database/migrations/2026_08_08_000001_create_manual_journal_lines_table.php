@@ -23,6 +23,8 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Guard: table may already exist from baseline 02_accounting.sql
+        if (!Schema::hasTable('manual_journal_lines')) {
         Schema::create('manual_journal_lines', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('manual_journal_id')->index();
@@ -47,13 +49,30 @@ return new class extends Migration
             $table->index(['manual_journal_id', 'status'], 'idx_mjl_journal_status');
             $table->index('ledger_id', 'idx_mjl_ledger');
         });
+        } // end guard manual_journal_lines
 
         // Add check constraints using raw SQL (PostgreSQL-specific)
+        // Use DO $$ EXCEPTION block for idempotency (constraint may exist from baseline)
         DB::statement("
-            ALTER TABLE manual_journal_lines
-            ADD CONSTRAINT mjl_debit_non_negative CHECK (debit >= 0),
-            ADD CONSTRAINT mjl_credit_non_negative CHECK (credit >= 0),
-            ADD CONSTRAINT mjl_not_both_zero CHECK (debit > 0 OR credit > 0)
+            DO $$ BEGIN
+                ALTER TABLE manual_journal_lines
+                ADD CONSTRAINT mjl_debit_non_negative CHECK (debit >= 0);
+            EXCEPTION WHEN duplicate_object THEN NULL;
+            END $$;
+        ");
+        DB::statement("
+            DO $$ BEGIN
+                ALTER TABLE manual_journal_lines
+                ADD CONSTRAINT mjl_credit_non_negative CHECK (credit >= 0);
+            EXCEPTION WHEN duplicate_object THEN NULL;
+            END $$;
+        ");
+        DB::statement("
+            DO $$ BEGIN
+                ALTER TABLE manual_journal_lines
+                ADD CONSTRAINT mjl_not_both_zero CHECK (debit > 0 OR credit > 0);
+            EXCEPTION WHEN duplicate_object THEN NULL;
+            END $$;
         ");
 
         // Add comment to the table

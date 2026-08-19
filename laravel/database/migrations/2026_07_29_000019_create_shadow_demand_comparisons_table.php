@@ -31,6 +31,8 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Guard: table may already exist from baseline 09_branch_demand.sql
+        if (!Schema::hasTable('shadow_demand_comparisons')) {
         Schema::create('shadow_demand_comparisons', function (Blueprint $table) {
             $table->id();
 
@@ -69,6 +71,7 @@ return new class extends Migration
             $table->index('compared_at');
             $table->index(['diff_status', 'compared_at']);
         });
+        } // end guard shadow_demand_comparisons
 
         // RLS on shadow_demand_comparisons — branch-scoped reads
         DB::statement("
@@ -79,6 +82,7 @@ return new class extends Migration
         // their branch is either the from_branch or to_branch
         // (No TO clause — applies to the current DB role, matching the project's
         //  existing RLS pattern in add_rls_branch_isolation & branch_demand_audit_log)
+        DB::statement("DROP POLICY IF EXISTS shadow_demand_comparisons_branch_read ON shadow_demand_comparisons");
         DB::statement("
             CREATE POLICY shadow_demand_comparisons_branch_read
                 ON shadow_demand_comparisons FOR SELECT
@@ -90,6 +94,7 @@ return new class extends Migration
         ");
 
         // Insert allowed for all users (shadow service writes)
+        DB::statement("DROP POLICY IF EXISTS shadow_demand_comparisons_insert ON shadow_demand_comparisons");
         DB::statement("
             CREATE POLICY shadow_demand_comparisons_insert
                 ON shadow_demand_comparisons FOR INSERT

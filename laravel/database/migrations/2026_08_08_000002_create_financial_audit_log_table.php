@@ -29,6 +29,9 @@ return new class extends Migration
     {
         // ============================================================
         // 0. Cleanup partial artifacts from failed prior runs
+        //    NOTE: Do NOT drop financial_audit_log if it exists from baseline
+        //    (02_accounting.sql creates it as a partitioned table). Instead,
+        //    only clean up triggers/functions for re-creation below.
         // ============================================================
         $tables = [
             'journal_entries', 'journal_lines', 'manual_journals', 'manual_journal_lines',
@@ -40,11 +43,14 @@ return new class extends Migration
         }
         DB::statement('DROP VIEW IF EXISTS v_financial_audit_chain_verification');
         DB::statement('DROP FUNCTION IF EXISTS fn_financial_audit_trigger()');
-        DB::statement('DROP TABLE IF EXISTS financial_audit_log');
 
         // ============================================================
         // 1. Create the financial_audit_log table
+        //    Guard: table may already exist from baseline 02_accounting.sql
+        //    (which creates it as a partitioned table). On fresh installs
+        //    we skip the CREATE TABLE entirely.
         // ============================================================
+        if (!Schema::hasTable('financial_audit_log')) {
         DB::statement(<<<SQL
 CREATE TABLE financial_audit_log (
     id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -66,14 +72,15 @@ CREATE TABLE financial_audit_log (
     created_at      TIMESTAMP(0) NOT NULL DEFAULT CURRENT_TIMESTAMP
 )
 SQL);
+        } // end guard financial_audit_log
 
-        // Indexes for common queries
-        DB::statement('CREATE INDEX idx_fal_table_record ON financial_audit_log(table_name, record_id)');
-        DB::statement('CREATE INDEX idx_fal_operation ON financial_audit_log(operation)');
-        DB::statement('CREATE INDEX idx_fal_performed_by ON financial_audit_log(performed_by)');
-        DB::statement('CREATE INDEX idx_fal_branch ON financial_audit_log(branch_id)');
-        DB::statement('CREATE INDEX idx_fal_created_at ON financial_audit_log(created_at)');
-        DB::statement('CREATE INDEX idx_fal_table_op ON financial_audit_log(table_name, operation)');
+        // Indexes for common queries (IF NOT EXISTS for baseline-first installs)
+        DB::statement('CREATE INDEX IF NOT EXISTS idx_fal_table_record ON financial_audit_log(table_name, record_id)');
+        DB::statement('CREATE INDEX IF NOT EXISTS idx_fal_operation ON financial_audit_log(operation)');
+        DB::statement('CREATE INDEX IF NOT EXISTS idx_fal_performed_by ON financial_audit_log(performed_by)');
+        DB::statement('CREATE INDEX IF NOT EXISTS idx_fal_branch ON financial_audit_log(branch_id)');
+        DB::statement('CREATE INDEX IF NOT EXISTS idx_fal_created_at ON financial_audit_log(created_at)');
+        DB::statement('CREATE INDEX IF NOT EXISTS idx_fal_table_op ON financial_audit_log(table_name, operation)');
 
         // Table comment
         DB::statement(<<<SQL

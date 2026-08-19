@@ -74,6 +74,8 @@ return new class extends Migration
             $table->index(['branch_id', 'compared_at']);
         });
 
+        // Guard: table may already exist from baseline 09_branch_demand.sql
+        if (!Schema::hasTable('shadow_cutover_log')) {
         Schema::create('shadow_cutover_log', function (Blueprint $table) {
             $table->id();
 
@@ -110,6 +112,7 @@ return new class extends Migration
             $table->timestamp('checked_at')->useCurrent();
             $table->timestamps();
         });
+        } // end guard shadow_cutover_log
     }
 
     public function down(): void

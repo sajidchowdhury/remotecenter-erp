@@ -23,11 +23,10 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // 1. Drop the legacy notifications table (Phase 2 schema) and recreate with Laravel standard.
-        if (Schema::hasTable('notifications')) {
-            Schema::dropIfExists('notifications');
-        }
-
+        // 1. Create notifications table (idempotent for baseline-first installs).
+        // On a fresh install, baseline 06_payment_and_misc.sql already creates this table.
+        // The baseline uses a UUID PK and identical schema, so we skip if it exists.
+        if (!Schema::hasTable('notifications')) {
         Schema::create('notifications', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->foreignId('notifiable_id');
@@ -39,6 +38,7 @@ return new class extends Migration
 
             $table->index(['notifiable_type', 'notifiable_id']);
         });
+        } // end guard notifications
 
         // Re-create performance indexes lost when the legacy notifications
         // table was dropped above. The original indexes (idx_notif_user,

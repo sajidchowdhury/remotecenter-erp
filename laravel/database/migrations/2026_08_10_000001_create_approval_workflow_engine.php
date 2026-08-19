@@ -23,6 +23,8 @@ return new class extends Migration
     public function up(): void
     {
         // ── 1. approval_workflows ────────────────────────────────────────
+        // Guard: table may already exist from baseline 11_approval_workflow.sql
+        if (!Schema::hasTable('approval_workflows')) {
         Schema::create('approval_workflows', function (Blueprint $table) {
             $table->id();
             $table->string('name', 100);                    // e.g. "Manual Journal Approval"
@@ -38,8 +40,11 @@ return new class extends Migration
             $table->unique(['entity_type', 'branch_id', 'deleted_at'], 'uq_workflow_entity_branch');
             $table->index(['entity_type', 'is_active']);
         });
+        } // end guard approval_workflows
 
         // ── 2. approval_steps ────────────────────────────────────────────
+        // Guard: table may already exist from baseline 11_approval_workflow.sql
+        if (!Schema::hasTable('approval_steps')) {
         Schema::create('approval_steps', function (Blueprint $table) {
             $table->id();
             $table->foreignId('approval_workflow_id')->constrained()->cascadeOnDelete();
@@ -51,8 +56,11 @@ return new class extends Migration
 
             $table->unique(['approval_workflow_id', 'level'], 'uq_step_workflow_level');
         });
+        } // end guard approval_steps
 
         // ── 3. approval_requests ─────────────────────────────────────────
+        // Guard: table may already exist from baseline 11_approval_workflow.sql
+        if (!Schema::hasTable('approval_requests')) {
         Schema::create('approval_requests', function (Blueprint $table) {
             $table->id();
             $table->string('entity_type', 50);              // e.g. "manual_journal"
@@ -74,8 +82,11 @@ return new class extends Migration
             $table->index(['status', 'current_level'], 'idx_ar_status_level');
             $table->index('requested_by');
         });
+        } // end guard approval_requests
 
         // ── 4. approval_actions ──────────────────────────────────────────
+        // Guard: table may already exist from baseline 11_approval_workflow.sql
+        if (!Schema::hasTable('approval_actions')) {
         Schema::create('approval_actions', function (Blueprint $table) {
             $table->id();
             $table->foreignId('approval_request_id')->constrained()->cascadeOnDelete();
@@ -89,35 +100,36 @@ return new class extends Migration
             $table->index(['approval_request_id', 'level'], 'idx_aa_request_level');
             $table->index('acted_by');
         });
+        } // end guard approval_actions
 
         // ── 5. Add approval columns to manual_journals ───────────────────
-        // Drop existing CHECK constraint and add expanded one
-        $constraint = DB::selectOne("
-            SELECT conname FROM pg_constraint
-            WHERE conrelid = 'manual_journals'::regclass
-              AND contype = 'c'
-              AND pg_get_constraintdef(oid) LIKE '%draft%'
-        ");
-        if ($constraint) {
-            DB::statement("ALTER TABLE manual_journals DROP CONSTRAINT {$constraint->conname}");
-        }
-        DB::statement("
-            ALTER TABLE manual_journals
-            ADD CONSTRAINT manual_journals_status_check
-            CHECK (status IN ('draft','submitted','approved','posted','reversed','rejected'))
-        ");
-
+        // Guard: columns may already exist from baseline 02_accounting.sql
         Schema::table('manual_journals', function (Blueprint $table) {
-            $table->unsignedBigInteger('submitted_by')->nullable()->after('reversed_by');
-            $table->timestamp('submitted_at')->nullable()->after('submitted_by');
-            $table->unsignedBigInteger('approved_by')->nullable()->after('submitted_at');
-            $table->timestamp('approved_at')->nullable()->after('approved_by');
-            $table->text('approval_comments')->nullable()->after('approved_at');
-            $table->unsignedBigInteger('rejected_by')->nullable()->after('approval_comments');
-            $table->timestamp('rejected_at')->nullable()->after('rejected_by');
+            if (!Schema::hasColumn('manual_journals', 'submitted_by')) {
+                $table->unsignedBigInteger('submitted_by')->nullable()->after('reversed_by');
+            }
+            if (!Schema::hasColumn('manual_journals', 'submitted_at')) {
+                $table->timestamp('submitted_at')->nullable()->after('submitted_by');
+            }
+            if (!Schema::hasColumn('manual_journals', 'approved_by')) {
+                $table->unsignedBigInteger('approved_by')->nullable()->after('submitted_at');
+            }
+            if (!Schema::hasColumn('manual_journals', 'approved_at')) {
+                $table->timestamp('approved_at')->nullable()->after('approved_by');
+            }
+            if (!Schema::hasColumn('manual_journals', 'approval_comments')) {
+                $table->text('approval_comments')->nullable()->after('approved_at');
+            }
+            if (!Schema::hasColumn('manual_journals', 'rejected_by')) {
+                $table->unsignedBigInteger('rejected_by')->nullable()->after('approval_comments');
+            }
+            if (!Schema::hasColumn('manual_journals', 'rejected_at')) {
+                $table->timestamp('rejected_at')->nullable()->after('rejected_by');
+            }
 
-            $table->index('status');
-            $table->index(['status', 'submitted_at'], 'idx_mj_submitted');
+            if (!collect(DB::select("SELECT 1 FROM pg_indexes WHERE tablename='manual_journals' AND indexname='idx_mj_submitted'"))->count()) {
+                $table->index(['status', 'submitted_at'], 'idx_mj_submitted');
+            }
         });
 
         // ── 6. Seed default approval workflow for manual journals ─────────

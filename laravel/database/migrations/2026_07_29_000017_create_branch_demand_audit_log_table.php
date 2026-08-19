@@ -34,6 +34,8 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Guard: table may already exist from baseline 09_branch_demand.sql
+        if (!Schema::hasTable('branch_demand_audit_log')) {
         Schema::create('branch_demand_audit_log', function (Blueprint $table) {
             $table->id();
 
@@ -73,25 +75,33 @@ return new class extends Migration
 
             $table->timestamp('created_at', 0)->default(DB::raw('CURRENT_TIMESTAMP'));
         });
+        } // end guard branch_demand_audit_log
+
+        // Only run post-create DDL (constraints, indexes, RLS) if table was created by us
+        // or if it already existed from baseline. The baseline already has these, so
+        // we use IF NOT EXISTS / IF NOT guards throughout.
 
         // CHECK constraint for action enum
         DB::statement("
-            ALTER TABLE branch_demand_audit_log
-            ADD CONSTRAINT chk_bdal_action
-            CHECK (action IN (
-                'create', 'send', 'confirm_receipt', 'reverse', 'delete',
-                'reject', 'reprice', 'settle', 'settlement_reverse',
-                'export', 'print'
-            ))
+            DO $$ BEGIN
+                ALTER TABLE branch_demand_audit_log
+                ADD CONSTRAINT chk_bdal_action
+                CHECK (action IN (
+                    'create', 'send', 'confirm_receipt', 'reverse', 'delete',
+                    'reject', 'reprice', 'settle', 'settlement_reverse',
+                    'export', 'print'
+                ));
+            EXCEPTION WHEN duplicate_object THEN NULL;
+            END $$;
         ");
 
-        // Indexes
-        DB::statement('CREATE INDEX idx_bdal_demand  ON branch_demand_audit_log (branch_demand_id)');
-        DB::statement('CREATE INDEX idx_bdal_branch  ON branch_demand_audit_log (branch_id)');
-        DB::statement('CREATE INDEX idx_bdal_actor   ON branch_demand_audit_log (actor_id)');
+        // Indexes (IF NOT EXISTS for safety)
+        DB::statement('CREATE INDEX IF NOT EXISTS idx_bdal_demand  ON branch_demand_audit_log (branch_demand_id)');
+        DB::statement('CREATE INDEX IF NOT EXISTS idx_bdal_branch  ON branch_demand_audit_log (branch_id)');
+        DB::statement('CREATE INDEX IF NOT EXISTS idx_bdal_actor   ON branch_demand_audit_log (actor_id)');
         // Partial index on high-severity actions for quick forensic triage
         DB::statement("
-            CREATE INDEX idx_bdal_critical ON branch_demand_audit_log (branch_demand_id, action)
+            CREATE INDEX IF NOT EXISTS idx_bdal_critical ON branch_demand_audit_log (branch_demand_id, action)
             WHERE action IN ('reverse', 'delete', 'reprice', 'settlement_reverse')
         ");
 
@@ -99,6 +109,7 @@ return new class extends Migration
         DB::statement('ALTER TABLE branch_demand_audit_log ENABLE ROW LEVEL SECURITY');
 
         // Branch-scoped read: users see only their branch's audit rows
+        DB::statement("DROP POLICY IF EXISTS bdal_branch_read ON branch_demand_audit_log");
         DB::statement("
             CREATE POLICY bdal_branch_read ON branch_demand_audit_log
                 FOR SELECT
@@ -107,6 +118,7 @@ return new class extends Migration
         ");
 
         // Admin bypass: admins see all rows
+        DB::statement("DROP POLICY IF EXISTS bdal_admin_read ON branch_demand_audit_log");
         DB::statement("
             CREATE POLICY bdal_admin_read ON branch_demand_audit_log
                 FOR SELECT
@@ -114,6 +126,7 @@ return new class extends Migration
         ");
 
         // Insert: any authenticated user can insert (the service writes the row)
+        DB::statement("DROP POLICY IF EXISTS bdal_insert ON branch_demand_audit_log");
         DB::statement("
             CREATE POLICY bdal_insert ON branch_demand_audit_log
                 FOR INSERT
@@ -121,13 +134,14 @@ return new class extends Migration
         ");
 
         // No UPDATE / DELETE — the audit trail is append-only
-        // (RLS default-deny handles this, but explicit policies make intent clear)
+        DB::statement("DROP POLICY IF EXISTS bdal_no_update ON branch_demand_audit_log");
         DB::statement("
             CREATE POLICY bdal_no_update ON branch_demand_audit_log
                 FOR UPDATE
                 USING (false)
         ");
 
+        DB::statement("DROP POLICY IF EXISTS bdal_no_delete ON branch_demand_audit_log");
         DB::statement("
             CREATE POLICY bdal_no_delete ON branch_demand_audit_log
                 FOR DELETE
