@@ -182,7 +182,7 @@
          fall back to the banner overlaying the top-nav (banner still visible). --}}
     @if ($isInvestigation ?? false)
         <style>
-            body:has(> .investigation-banner) > .sticky.top-0.z-50 {
+            body:has(> .investigation-banner) > .sticky.top-0.z-\[1100\] {
                 top: 36px !important;
             }
             @media (min-width: 992px) {

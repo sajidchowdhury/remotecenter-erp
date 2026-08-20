@@ -167,7 +167,7 @@
                 bottom: 0;
                 height: calc(100vh - 52px) !important;
                 width: 260px;
-                z-index: 40;                             /* below top-nav z-50 */
+                z-index: 40;                             /* below top-nav z-[1100] */
             }
             /* Offset main content to account for the fixed 260px sidebar.
                Overrides Bootstrap col-lg-10 + ms-auto which misaligns with
@@ -208,7 +208,7 @@
          fall back to the banner overlaying the top-nav (banner still visible). --}}
     @if ($isInvestigation ?? false)
         <style>
-            body:has(> .investigation-banner) > .sticky.top-0.z-50 {
+            body:has(> .investigation-banner) > .sticky.top-0.z-\[1100\] {
                 top: 36px !important;
             }
             @media (min-width: 992px) {

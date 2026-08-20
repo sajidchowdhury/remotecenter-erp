@@ -56,7 +56,9 @@
         justify-content: space-between;
         height: 52px;
         padding: 0 12px;
-        overflow: hidden;          /* prevent right-side overflow */
+        /* overflow intentionally NOT hidden — Bootstrap dropdowns
+           are position:absolute children that extend below this bar.
+           Text truncation is handled per-element via Tailwind `truncate`. */
     }
     @media (min-width: 640px) {
         .rc-topnav-inner { padding: 0 20px; height: 54px; }
@@ -159,7 +161,7 @@
 </style>
 
 {{-- ==================== STICKY TOP NAV ==================== --}}
-<div class="rc-topnav sticky top-0 z-50 no-print">
+<div class="rc-topnav sticky top-0 z-[1100] no-print">
     <div class="rc-topnav-inner">
 
         {{-- ═══ LEFT: hamburger (mobile) + role badge ═══ --}}
