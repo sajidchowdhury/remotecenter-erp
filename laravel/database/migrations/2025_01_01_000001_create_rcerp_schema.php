@@ -134,6 +134,15 @@ return new class extends Migration
         // function exist before these subsystem tables reference them.
         $this->executeSqlFile('08_consolidation');
         $this->executeSqlFile('09_branch_demand');
+
+        // Load the basic data snapshot (products, categories, groups, customers,
+        // suppliers, employees, users, banks, menus, ledgers, etc.).
+        // This file uses OVERRIDING SYSTEM VALUE + session_replication_role='replica'
+        // so it works on a fresh schema with GENERATED ALWAYS AS IDENTITY columns
+        // and FK constraints. The later individual data migrations (2026_07_30_000005
+        // through 000013) either gracefully skip when their legacy SQL files are
+        // missing or use ON CONFLICT DO UPDATE (idempotent), so no double-insert.
+        $this->executeSqlFile('basic_data_snapshot');
     }
 
     public function down(): void
