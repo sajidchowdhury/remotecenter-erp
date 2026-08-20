@@ -35,8 +35,15 @@ return new class extends Migration
         //    This is where pg_partman moves detached partitions when
         //    retention_keep_table = true and retention_schema = 'archive'.
         //    Creating it now prevents surprises during the first retention run.
+        //    Wrapped in try-catch: CREATE SCHEMA requires CREATE privilege
+        //    on the database, which the migration user may not have.
         // ============================================================
-        DB::statement('CREATE SCHEMA IF NOT EXISTS archive');
+        try {
+            DB::statement('CREATE SCHEMA IF NOT EXISTS archive');
+        } catch (\Throwable $e) {
+            Log::warning('CREATE SCHEMA archive failed (missing CREATE privilege?): ' . $e->getMessage());
+            // Non-fatal — pg_partman will lazy-create it on first retention run.
+        }
 
         // Grant USAGE to the application role (if it exists) so archived
         // partitions can still be queried directly if needed.

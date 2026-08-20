@@ -11,20 +11,37 @@ use Illuminate\Support\Facades\Schema;
  * The ManualJournal model uses SoftDeletes (needs deleted_at) and
  * references reversed_by, reversed_at, reverse_reason for reversal
  * tracking — but the original table schema lacks all of these.
+ *
+ * On a fresh install from SQL baseline, manual_journals already has all
+ * these columns (baseline was refreshed to match the final migration state).
+ * Guards added for idempotency on re-runs and baseline-first installs.
  */
 return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('manual_journals', function (Blueprint $table) {
-            $table->softDeletes();
-            $table->unsignedBigInteger('reversed_by')->nullable()->after('created_by');
-            $table->timestamp('reversed_at')->nullable()->after('reversed_by');
-            $table->string('reverse_reason', 500)->nullable()->after('reversed_at');
-        });
+        $needsUpdate = false;
 
-        // Add index for reversal lookups
-        DB::statement('CREATE INDEX idx_mj_reversed_by ON manual_journals(reversed_by) WHERE reversed_by IS NOT NULL');
+        if (!Schema::hasColumn('manual_journals', 'deleted_at')) {
+            Schema::table('manual_journals', function (Blueprint $table) {
+                $table->softDeletes();
+            });
+            $needsUpdate = true;
+        }
+
+        if (!Schema::hasColumn('manual_journals', 'reversed_by')) {
+            Schema::table('manual_journals', function (Blueprint $table) {
+                $table->unsignedBigInteger('reversed_by')->nullable()->after('created_by');
+                $table->timestamp('reversed_at')->nullable()->after('reversed_by');
+                $table->string('reverse_reason', 500)->nullable()->after('reversed_at');
+            });
+            $needsUpdate = true;
+        }
+
+        if ($needsUpdate) {
+            // Add index for reversal lookups
+            DB::statement('CREATE INDEX IF NOT EXISTS idx_mj_reversed_by ON manual_journals(reversed_by) WHERE reversed_by IS NOT NULL');
+        }
     }
 
     public function down(): void

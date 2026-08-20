@@ -22,24 +22,26 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('branches', function (Blueprint $table) {
-            $table->string('invoice_header_image', 500)->nullable()->after('email')
-                ->comment('Path to branch invoice header image (recommended: 750x200px)');
-            $table->string('invoice_footer_image', 500)->nullable()->after('invoice_header_image')
-                ->comment('Path to branch invoice footer image (recommended: 750x150px)');
-            $table->text('invoice_header_text')->nullable()->after('invoice_footer_image')
-                ->comment('Custom HTML/text for invoice header area (below image)');
-            $table->text('invoice_footer_text')->nullable()->after('invoice_header_text')
-                ->comment('Custom HTML/text for invoice footer area (above image)');
-            $table->string('invoice_watermark_text', 200)->nullable()->after('invoice_footer_text')
-                ->comment('Watermark text for invoice (e.g. company name)');
-            $table->string('invoice_signatory_name', 200)->nullable()->after('invoice_watermark_text')
-                ->comment('Authorized signatory name for this branch');
-            $table->string('invoice_signatory_title', 200)->nullable()->after('invoice_signatory_name')
-                ->comment('Authorized signatory title/designation');
-            $table->text('invoice_terms')->nullable()->after('invoice_signatory_title')
-                ->comment('Terms & conditions text for invoice footer (Bengali/English)');
-        });
+        if (!Schema::hasColumn('branches', 'invoice_header_image')) {
+            Schema::table('branches', function (Blueprint $table) {
+                $table->string('invoice_header_image', 500)->nullable()->after('email')
+                    ->comment('Path to branch invoice header image (recommended: 750x200px)');
+                $table->string('invoice_footer_image', 500)->nullable()->after('invoice_header_image')
+                    ->comment('Path to branch invoice footer image (recommended: 750x150px)');
+                $table->text('invoice_header_text')->nullable()->after('invoice_footer_image')
+                    ->comment('Custom HTML/text for invoice header area (below image)');
+                $table->text('invoice_footer_text')->nullable()->after('invoice_header_text')
+                    ->comment('Custom HTML/text for invoice footer area (above image)');
+                $table->string('invoice_watermark_text', 200)->nullable()->after('invoice_footer_text')
+                    ->comment('Watermark text for invoice (e.g. company name)');
+                $table->string('invoice_signatory_name', 200)->nullable()->after('invoice_watermark_text')
+                    ->comment('Authorized signatory name for this branch');
+                $table->string('invoice_signatory_title', 200)->nullable()->after('invoice_signatory_name')
+                    ->comment('Authorized signatory title/designation');
+                $table->text('invoice_terms')->nullable()->after('invoice_signatory_title')
+                    ->comment('Terms & conditions text for invoice footer (Bengali/English)');
+            });
+        }
     }
 
     public function down(): void

@@ -58,11 +58,11 @@ return new class extends Migration
         // so we must drop and recreate.
         DB::statement("
             ALTER TABLE sales_invoices
-            DROP COLUMN due_amount
+            DROP COLUMN IF EXISTS due_amount
         ");
         DB::statement("
             ALTER TABLE sales_invoices
-            ADD COLUMN due_amount numeric(14,2) GENERATED ALWAYS AS (total_amount - paid_amount) STORED
+            ADD COLUMN IF NOT EXISTS due_amount numeric(14,2) GENERATED ALWAYS AS (total_amount - paid_amount) STORED
         ");
 
         // ──────────────────────────────────────────────────────────
@@ -79,11 +79,11 @@ return new class extends Migration
         // Step 2b: Drop and re-add as GENERATED.
         DB::statement("
             ALTER TABLE sales_challan_items
-            DROP COLUMN cogs_amount
+            DROP COLUMN IF EXISTS cogs_amount
         ");
         DB::statement("
             ALTER TABLE sales_challan_items
-            ADD COLUMN cogs_amount numeric(14,2) GENERATED ALWAYS AS (ROUND(qty * issue_rate, 2)) STORED
+            ADD COLUMN IF NOT EXISTS cogs_amount numeric(14,2) GENERATED ALWAYS AS (ROUND(qty * issue_rate, 2)) STORED
         ");
 
         // ──────────────────────────────────────────────────────────
@@ -94,12 +94,12 @@ return new class extends Migration
         // Note: warehouse_stock has a composite PK (warehouse_id, product_id).
         DB::statement("
             ALTER TABLE warehouse_stock
-            ADD COLUMN stock_value numeric(14,2) GENERATED ALWAYS AS (ROUND(qty * avg_cost, 2)) STORED
+            ADD COLUMN IF NOT EXISTS stock_value numeric(14,2) GENERATED ALWAYS AS (ROUND(qty * avg_cost, 2)) STORED
         ");
 
         // Add index for stock_value (useful for inventory valuation reports sorted by value)
         DB::statement("
-            CREATE INDEX idx_warehouse_stock_stock_value ON warehouse_stock (stock_value DESC)
+            CREATE INDEX IF NOT EXISTS idx_warehouse_stock_stock_value ON warehouse_stock (stock_value DESC)
             WHERE stock_value > 0
         ");
     }

@@ -99,14 +99,16 @@ return new class extends Migration
         });
 
         // ── 4. Add fiscal_year_id to budgets ──────────────────────────
-        Schema::table('budgets', function (Blueprint $table) {
-            $table->unsignedBigInteger('fiscal_year_id')->nullable()->after('fiscal_year');
-            $table->foreign('fiscal_year_id', 'fk_budgets_fiscal_year')
-                  ->references('id')->on('fiscal_years')
-                  ->nullOnDelete();
+        if (!Schema::hasColumn('budgets', 'fiscal_year_id')) {
+            Schema::table('budgets', function (Blueprint $table) {
+                $table->unsignedBigInteger('fiscal_year_id')->nullable()->after('fiscal_year');
+                $table->foreign('fiscal_year_id', 'fk_budgets_fiscal_year')
+                      ->references('id')->on('fiscal_years')
+                      ->nullOnDelete();
 
-            $table->index('fiscal_year_id', 'idx_budgets_fiscal_year');
-        });
+                $table->index('fiscal_year_id', 'idx_budgets_fiscal_year');
+            });
+        }
 
         // ── 5. RLS policies for branch-scoped tables ──────────────────
         foreach (['fiscal_years'] as $tbl) {

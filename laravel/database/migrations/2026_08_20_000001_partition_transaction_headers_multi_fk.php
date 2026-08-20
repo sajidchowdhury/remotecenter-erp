@@ -400,6 +400,46 @@ return new class extends Migration
         DB::statement("CREATE POLICY rls_{$table}_admin ON {$table} FOR ALL USING (current_setting('app.is_admin', true) = 'true') WITH CHECK (current_setting('app.is_admin', true) = 'true')");
     }
 
+    /**
+     * Safely copy data from the unpartitioned table to the new partitioned
+     * table by dynamically building the column list from the intersection
+     * of columns that exist in BOTH tables.
+     *
+     * Handles two failure modes:
+     *   1. Columns in the partitioned table but NOT yet in the unpartitioned
+     *      table (added by later migrations) → skipped; get DEFAULT values.
+     *   2. Columns in the unpartitioned table but NOT in the partitioned
+     *      table → skipped (must be fixed by adding them to the CREATE TABLE).
+     */
+    private function safeCopyData(string $table, string $unpartitionedTable, string $partitionKey): void
+    {
+        $rows = DB::select("
+            SELECT a.column_name
+            FROM information_schema.columns a
+            JOIN information_schema.columns b
+                ON b.column_name = a.column_name
+                AND b.table_schema = a.table_schema
+            WHERE a.table_schema = current_schema()
+              AND a.table_name = ?
+              AND b.table_name = ?
+            ORDER BY a.ordinal_position
+        ", [$unpartitionedTable, $table]);
+
+        if (empty($rows)) {
+            return;
+        }
+
+        $colList = collect($rows)->pluck('column_name')->implode(', ');
+
+        DB::statement("
+            INSERT INTO {$table} ({$colList})
+            OVERRIDING SYSTEM VALUE
+            SELECT {$colList}
+            FROM {$unpartitionedTable}
+            ORDER BY {$partitionKey}, id
+        ");
+    }
+
     // ═══════════════════════════════════════════════════════════════
     //  up()
     // ═══════════════════════════════════════════════════════════════
@@ -493,24 +533,7 @@ return new class extends Migration
         $this->createPreYearPartition('customer_payments', 'pre2026', '2026');
         $this->createMonthlyPartitions('customer_payments', '2026');
 
-        DB::statement(<<<'SQL'
-            INSERT INTO customer_payments (
-                id, payment_code, payment_date, customer_id, branch_id,
-                bank_id, collected_by, payment_mode, transaction_type, reference_no,
-                amount, discount_amount, journal_entry_id, intercompany_journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                notes, created_by, created_at, updated_at, deleted_at
-            )
-            OVERRIDING SYSTEM VALUE
-            SELECT
-                id, payment_code, payment_date, customer_id, branch_id,
-                bank_id, collected_by, payment_mode, transaction_type, reference_no,
-                amount, discount_amount, journal_entry_id, intercompany_journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                notes, created_by, created_at, updated_at, deleted_at
-            FROM customer_payments_unpartitioned
-            ORDER BY payment_date, id
-        SQL);
+        $this->safeCopyData('customer_payments', 'customer_payments_unpartitioned', 'payment_date');
 
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
 
@@ -563,7 +586,7 @@ return new class extends Migration
 
         $this->enableSingleBranchRls('customer_payments');
 
-        DB::statement('DROP TABLE customer_payments_unpartitioned');
+        DB::statement('DROP TABLE IF EXISTS customer_payments_unpartitioned');
         $this->registerPartman('customer_payments', 'payment_date', '2027-01-01');
         DB::statement('ANALYZE customer_payments');
     }
@@ -631,24 +654,7 @@ return new class extends Migration
         $this->createPreYearPartition('supplier_payments', 'pre2026', '2026');
         $this->createMonthlyPartitions('supplier_payments', '2026');
 
-        DB::statement(<<<'SQL'
-            INSERT INTO supplier_payments (
-                id, payment_code, payment_date, supplier_id, branch_id,
-                bank_id, payment_mode, transaction_type, amount, discount_amount,
-                reference_no, collected_by, journal_entry_id, intercompany_journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                notes, created_by, created_at, updated_at, deleted_at
-            )
-            OVERRIDING SYSTEM VALUE
-            SELECT
-                id, payment_code, payment_date, supplier_id, branch_id,
-                bank_id, payment_mode, transaction_type, amount, discount_amount,
-                reference_no, collected_by, journal_entry_id, intercompany_journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                notes, created_by, created_at, updated_at, deleted_at
-            FROM supplier_payments_unpartitioned
-            ORDER BY payment_date, id
-        SQL);
+        $this->safeCopyData('supplier_payments', 'supplier_payments_unpartitioned', 'payment_date');
 
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
 
@@ -693,7 +699,7 @@ return new class extends Migration
 
         $this->enableSingleBranchRls('supplier_payments');
 
-        DB::statement('DROP TABLE supplier_payments_unpartitioned');
+        DB::statement('DROP TABLE IF EXISTS supplier_payments_unpartitioned');
         $this->registerPartman('supplier_payments', 'payment_date', '2027-01-01');
         DB::statement('ANALYZE supplier_payments');
     }
@@ -759,28 +765,7 @@ return new class extends Migration
         $this->createPreYearPartition('sales_challans', 'pre2026', '2026');
         $this->createMonthlyPartitions('sales_challans', '2026');
 
-        DB::statement(<<<'SQL'
-            INSERT INTO sales_challans (
-                id, challan_code, challan_date, sales_invoice_id, branch_id,
-                transport_name, transport_phone, vehicle_number, driver_name,
-                transport_cost, transport_adjustment,
-                adjustment_journal_entry_id, journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                issue_cost, is_dispatch_soft_hold,
-                created_by, created_at, updated_at, deleted_at
-            )
-            OVERRIDING SYSTEM VALUE
-            SELECT
-                id, challan_code, challan_date, sales_invoice_id, branch_id,
-                transport_name, transport_phone, vehicle_number, driver_name,
-                transport_cost, transport_adjustment,
-                adjustment_journal_entry_id, journal_entry_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                issue_cost, is_dispatch_soft_hold,
-                created_by, created_at, updated_at, deleted_at
-            FROM sales_challans_unpartitioned
-            ORDER BY challan_date, id
-        SQL);
+        $this->safeCopyData('sales_challans', 'sales_challans_unpartitioned', 'challan_date');
 
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
 
@@ -826,7 +811,7 @@ return new class extends Migration
 
         $this->enableSingleBranchRls('sales_challans');
 
-        DB::statement('DROP TABLE sales_challans_unpartitioned');
+        DB::statement('DROP TABLE IF EXISTS sales_challans_unpartitioned');
         $this->registerPartman('sales_challans', 'challan_date', '2027-01-01');
         DB::statement('ANALYZE sales_challans');
     }
@@ -903,26 +888,7 @@ return new class extends Migration
         $this->createPreYearPartition('warehouse_transfers', 'pre2026', '2026');
         $this->createMonthlyPartitions('warehouse_transfers', '2026');
 
-        DB::statement(<<<'SQL'
-            INSERT INTO warehouse_transfers (
-                id, transfer_code, transfer_date,
-                from_warehouse_id, to_warehouse_id, from_branch_id, to_branch_id,
-                status, journal_entry_id, journal_entry_id_debtor,
-                is_interbranch, branch_demand_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                notes, created_by, created_at, updated_at, deleted_at
-            )
-            OVERRIDING SYSTEM VALUE
-            SELECT
-                id, transfer_code, transfer_date,
-                from_warehouse_id, to_warehouse_id, from_branch_id, to_branch_id,
-                status, journal_entry_id, journal_entry_id_debtor,
-                is_interbranch, branch_demand_id,
-                is_reversed, reversed_at, reversed_by, reverse_reason,
-                notes, created_by, created_at, updated_at, deleted_at
-            FROM warehouse_transfers_unpartitioned
-            ORDER BY transfer_date, id
-        SQL);
+        $this->safeCopyData('warehouse_transfers', 'warehouse_transfers_unpartitioned', 'transfer_date');
 
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
 
@@ -955,7 +921,7 @@ return new class extends Migration
         // Dual-branch RLS (from_branch_id OR to_branch_id)
         $this->enableDualBranchRls('warehouse_transfers');
 
-        DB::statement('DROP TABLE warehouse_transfers_unpartitioned');
+        DB::statement('DROP TABLE IF EXISTS warehouse_transfers_unpartitioned');
         $this->registerPartman('warehouse_transfers', 'transfer_date', '2027-01-01');
         DB::statement('ANALYZE warehouse_transfers');
     }
@@ -1046,28 +1012,7 @@ return new class extends Migration
         $this->createPreYearPartition('stock_adjustments', 'pre2026', '2026');
         $this->createMonthlyPartitions('stock_adjustments', '2026');
 
-        DB::statement(<<<'SQL'
-            INSERT INTO stock_adjustments (
-                id, adjustment_code, adjustment_date, warehouse_id, branch_id,
-                adjustment_type, adjustment_category, total_amount, reason, status,
-                journal_entry_id, is_reversed, reversed_at, reversed_by, reverse_reason,
-                cancel_reason, submitted_by, submitted_at,
-                approved_by, approved_at, approval_comments,
-                confirmed_by, confirmed_at, confirm_reason,
-                created_by, created_at, updated_at, deleted_at
-            )
-            OVERRIDING SYSTEM VALUE
-            SELECT
-                id, adjustment_code, adjustment_date, warehouse_id, branch_id,
-                adjustment_type, adjustment_category, total_amount, reason, status,
-                journal_entry_id, is_reversed, reversed_at, reversed_by, reverse_reason,
-                cancel_reason, submitted_by, submitted_at,
-                approved_by, approved_at, approval_comments,
-                confirmed_by, confirmed_at, confirm_reason,
-                created_by, created_at, updated_at, deleted_at
-            FROM stock_adjustments_unpartitioned
-            ORDER BY adjustment_date, id
-        SQL);
+        $this->safeCopyData('stock_adjustments', 'stock_adjustments_unpartitioned', 'adjustment_date');
 
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
 
@@ -1094,7 +1039,7 @@ return new class extends Migration
 
         $this->enableSingleBranchRls('stock_adjustments');
 
-        DB::statement('DROP TABLE stock_adjustments_unpartitioned');
+        DB::statement('DROP TABLE IF EXISTS stock_adjustments_unpartitioned');
         $this->registerPartman('stock_adjustments', 'adjustment_date', '2027-01-01');
         DB::statement('ANALYZE stock_adjustments');
     }
@@ -1195,28 +1140,7 @@ return new class extends Migration
         $this->createPreYearPartition('stock_take_sessions', 'pre2026', '2026');
         $this->createMonthlyPartitions('stock_take_sessions', '2026');
 
-        DB::statement(<<<'SQL'
-            INSERT INTO stock_take_sessions (
-                id, session_code, session_date, branch_id, status,
-                journal_entry_id, is_reversed, reversed_at, reversed_by, reverse_reason,
-                frozen_at, freeze_outbound, count_snapshot,
-                submitted_by, submitted_at, approved_by, approved_at, approval_comments,
-                count_scope, count_scope_payload,
-                re_open_count, last_reopened_at, last_reopened_by, reversal_of_entry_id,
-                notes, created_by, created_at, updated_at, deleted_at
-            )
-            OVERRIDING SYSTEM VALUE
-            SELECT
-                id, session_code, session_date, branch_id, status,
-                journal_entry_id, is_reversed, reversed_at, reversed_by, reverse_reason,
-                frozen_at, freeze_outbound, count_snapshot,
-                submitted_by, submitted_at, approved_by, approved_at, approval_comments,
-                count_scope, count_scope_payload,
-                re_open_count, last_reopened_at, last_reopened_by, reversal_of_entry_id,
-                notes, created_by, created_at, updated_at, deleted_at
-            FROM stock_take_sessions_unpartitioned
-            ORDER BY session_date, id
-        SQL);
+        $this->safeCopyData('stock_take_sessions', 'stock_take_sessions_unpartitioned', 'session_date');
 
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
 
@@ -1243,7 +1167,7 @@ return new class extends Migration
 
         $this->enableSingleBranchRls('stock_take_sessions');
 
-        DB::statement('DROP TABLE stock_take_sessions_unpartitioned');
+        DB::statement('DROP TABLE IF EXISTS stock_take_sessions_unpartitioned');
         $this->registerPartman('stock_take_sessions', 'session_date', '2027-01-01');
         DB::statement('ANALYZE stock_take_sessions');
     }

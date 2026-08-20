@@ -47,22 +47,24 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('asset_disposals', function (Blueprint $table) {
-            // Status machine: pending → posted → reversed (mirrors schedules).
-            // Default 'posted' for existing rows (see migration docblock).
-            $table->string('status', 20)->default('posted')
-                  ->after('journal_entry_id')
-                  ->check("status IN ('pending','posted','reversed')");
+        if (!Schema::hasColumn('asset_disposals', 'status')) {
+            Schema::table('asset_disposals', function (Blueprint $table) {
+                // Status machine: pending → posted → reversed (mirrors schedules).
+                // Default 'posted' for existing rows (see migration docblock).
+                $table->string('status', 20)->default('posted')
+                      ->after('journal_entry_id')
+                      ->check("status IN ('pending','posted','reversed')");
 
-            $table->unsignedBigInteger('reversed_by')->nullable()->after('status');
-            $table->timestamp('reversed_at')->nullable()->after('reversed_by');
-            $table->text('reverse_reason')->nullable()->after('reversed_at');
-        });
+                $table->unsignedBigInteger('reversed_by')->nullable()->after('status');
+                $table->timestamp('reversed_at')->nullable()->after('reversed_by');
+                $table->text('reverse_reason')->nullable()->after('reversed_at');
+            });
 
-        DB::statement(
-            "CREATE INDEX idx_ad_active ON asset_disposals (fixed_asset_id, disposal_date) "
-            . "WHERE status != 'reversed'"
-        );
+            DB::statement(
+                "CREATE INDEX IF NOT EXISTS idx_ad_active ON asset_disposals (fixed_asset_id, disposal_date) "
+                . "WHERE status != 'reversed'"
+            );
+        }
     }
 
     public function down(): void

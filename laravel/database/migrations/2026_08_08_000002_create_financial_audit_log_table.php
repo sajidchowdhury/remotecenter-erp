@@ -42,7 +42,9 @@ return new class extends Migration
             DB::statement("DROP TRIGGER IF EXISTS trg_audit_{$table} ON {$table}");
         }
         DB::statement('DROP VIEW IF EXISTS v_financial_audit_chain_verification');
-        DB::statement('DROP FUNCTION IF EXISTS fn_financial_audit_trigger()');
+        // CASCADE: drops dependent triggers (trg_audit_*) that reference this function.
+        // Without CASCADE, DROP FUNCTION fails if any trigger still references it.
+        DB::statement('DROP FUNCTION IF EXISTS fn_financial_audit_trigger() CASCADE');
 
         // ============================================================
         // 1. Create the financial_audit_log table
@@ -252,6 +254,9 @@ SQL);
 
         foreach ($tables as $table) {
             $triggerName = "trg_audit_{$table}";
+            // DROP IF EXISTS handles re-runs and baseline-first installs
+            // where the trigger may already exist from 06_payment_and_misc.sql.
+            DB::statement("DROP TRIGGER IF EXISTS {$triggerName} ON {$table}");
             DB::statement(<<<SQL
 CREATE TRIGGER {$triggerName}
 AFTER INSERT OR UPDATE OR DELETE ON {$table}

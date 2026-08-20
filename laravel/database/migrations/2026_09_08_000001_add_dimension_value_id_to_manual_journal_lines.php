@@ -47,6 +47,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasColumn('manual_journal_lines', 'dimension_value_id')) {
+            return;
+        }
+
         Schema::table('manual_journal_lines', function (Blueprint $table) {
             // integer (not foreignId) — see class docblock for rationale.
             // Placed after ledger_id to keep the dimension tag visually
@@ -61,14 +65,23 @@ return new class extends Migration
         // Add the FK constraint with DEFERRABLE INITIALLY DEFERRED + ON
         // DELETE SET NULL, mirroring the fk_jl_dim_value pattern in
         // 08_budgeting_and_dimensions.sql. Laravel's foreign() helper does
-        // not support DEFERRABLE, so we use a raw DB::statement. IF NOT
-        // EXISTS guard makes this migration idempotent on re-runs.
-        DB::statement("
-            ALTER TABLE manual_journal_lines
-            ADD CONSTRAINT fk_mjl_dim_value
-            FOREIGN KEY (dimension_value_id) REFERENCES dimension_values(id)
-            ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED
-        ");
+        // not support DEFERRABLE, so we use a raw DB::statement.
+        // DO block with IF NOT EXISTS guard for idempotency.
+        DB::statement(<<<'SQL'
+            DO $$
+            BEGIN
+                IF NOT EXISTS (
+                    SELECT 1 FROM pg_constraint
+                    WHERE conname = 'fk_mjl_dim_value'
+                      AND conrelid = 'manual_journal_lines'::regclass
+                ) THEN
+                    ALTER TABLE manual_journal_lines
+                    ADD CONSTRAINT fk_mjl_dim_value
+                    FOREIGN KEY (dimension_value_id) REFERENCES dimension_values(id)
+                    ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED;
+                END IF;
+            END $$;
+        SQL);
     }
 
     public function down(): void

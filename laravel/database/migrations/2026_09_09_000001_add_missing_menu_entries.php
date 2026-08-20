@@ -289,8 +289,12 @@ return new class extends Migration
             }
         }
 
-        // Flush menu cache
-        \Illuminate\Support\Facades\Cache::flush();
+        // Flush menu cache (non-fatal: Redis may require AUTH or be unavailable)
+        try {
+            \Illuminate\Support\Facades\Cache::flush();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Cache::flush() failed during migration: ' . $e->getMessage());
+        }
     }
 
     public function down(): void
@@ -313,6 +317,10 @@ return new class extends Migration
             ->where('action', 'price_range')
             ->delete();
 
-        \Illuminate\Support\Facades\Cache::flush();
+        try {
+            \Illuminate\Support\Facades\Cache::flush();
+        } catch (\Throwable $e) {
+            // Non-fatal.
+        }
     }
 };

@@ -52,23 +52,13 @@ return new class extends Migration
         //    they'll get branch_id=0 and is_admin=false, meaning they
         //    see NO branch data (safe default = deny by default).
         // ============================================================
-        $dbName = DB::getConfig('database');
-        try {
-            DB::statement("ALTER DATABASE \"{$dbName}\" SET app.branch_id = 0");
-            DB::statement("ALTER DATABASE \"{$dbName}\" SET app.is_admin = false");
-        } catch (\Throwable $e) {
-            // ALTER DATABASE SET requires CONNECT privilege on the database
-            // and the calling role must be the database owner. If this fails
-            // (e.g., in a managed PostgreSQL where the migration user is not
-            // the database owner), the RLS policies still work correctly
-            // because current_setting('app.xxx', true) returns NULL when
-            // the GUC is not set, and the middleware always sets them.
-            // The only impact: direct psql sessions without SET app.branch_id
-            // will see zero rows (safe default = deny by default).
-            \Illuminate\Support\Facades\Log::warning(
-                'ALTER DATABASE SET app.branch_id failed (non-owner?): ' . $e->getMessage()
-            );
-        }
+        // NOTE: ALTER DATABASE SET app.branch_id / app.is_admin is intentionally
+        // NOT run here. It requires database owner or superuser privilege, which
+        // the migration DB user may not have (e.g., managed PostgreSQL).
+        // The RLS policies work correctly without database-level GUC defaults
+        // because current_setting('app.xxx', true) returns NULL when not set,
+        // and the SetAppBranchId middleware always sets them per-request.
+        // Direct psql sessions without SET will see zero rows (safe deny-by-default).
 
         // ============================================================
         // 2. SINGLE branch_id tables (23 tables)
@@ -182,14 +172,7 @@ return new class extends Migration
             }
         }
 
-        // Reset GUC defaults.
-        $dbName = DB::getConfig('database');
-        try {
-            DB::statement("ALTER DATABASE \"{$dbName}\" RESET app.branch_id");
-            DB::statement("ALTER DATABASE \"{$dbName}\" RESET app.is_admin");
-        } catch (\Throwable $e) {
-            // Ignore if not database owner or GUC doesn't exist.
-        }
+        // NOTE: No ALTER DATABASE RESET needed — see up() comment.
     }
 
     // ============================================================

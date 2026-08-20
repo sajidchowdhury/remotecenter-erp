@@ -162,14 +162,16 @@ return new class extends Migration
 
         // ── 4. Add reconciliation status to journal_lines ────────────
         // Marks which journal lines have been cleared in bank reconciliation
-        Schema::table('journal_lines', function (Blueprint $table) {
-            $table->boolean('is_bank_reconciled')->default(false)->after('dimension_value_id');
-            $table->unsignedBigInteger('bank_reconciliation_id')->nullable()->after('is_bank_reconciled');
-            $table->foreign('bank_reconciliation_id', 'fk_jl_bank_reconciliation')
-                  ->references('id')->on('bank_reconciliations')->nullOnDelete();
+        if (!Schema::hasColumn('journal_lines', 'is_bank_reconciled')) {
+            Schema::table('journal_lines', function (Blueprint $table) {
+                $table->boolean('is_bank_reconciled')->default(false)->after('dimension_value_id');
+                $table->unsignedBigInteger('bank_reconciliation_id')->nullable()->after('is_bank_reconciled');
+                $table->foreign('bank_reconciliation_id', 'fk_jl_bank_reconciliation')
+                      ->references('id')->on('bank_reconciliations')->nullOnDelete();
 
-            $table->index(['is_bank_reconciled', 'ledger_id'], 'idx_jl_reconciled_ledger');
-        });
+                $table->index(['is_bank_reconciled', 'ledger_id'], 'idx_jl_reconciled_ledger');
+            });
+        }
 
         // ── 5. Partial unique index for bank_reconciliations ─────────
         // Prevent duplicate reconciliations for the same bank + period (only active)

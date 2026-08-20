@@ -19,22 +19,24 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('employee_transactions', function (Blueprint $table) {
-            $table->string('payment_mode', 20)->default('cash')->after('transaction_type')
-                ->comment('cash|bank|mobile_banking|cheque|adjustment');
-            $table->integer('bank_id')->nullable()->after('payment_mode');
-            $table->integer('collected_by')->nullable()->after('bank_id')
-                ->comment('Employee who collected the cash');
-            $table->foreign('bank_id')->references('id')->on('banks')->nullOnDelete();
-            $table->foreign('collected_by')->references('id')->on('employees')->nullOnDelete();
-        });
+        if (!Schema::hasColumn('employee_transactions', 'payment_mode')) {
+            Schema::table('employee_transactions', function (Blueprint $table) {
+                $table->string('payment_mode', 20)->default('cash')->after('transaction_type')
+                    ->comment('cash|bank|mobile_banking|cheque|adjustment');
+                $table->integer('bank_id')->nullable()->after('payment_mode');
+                $table->integer('collected_by')->nullable()->after('bank_id')
+                    ->comment('Employee who collected the cash');
+                $table->foreign('bank_id')->references('id')->on('banks')->nullOnDelete();
+                $table->foreign('collected_by')->references('id')->on('employees')->nullOnDelete();
+            });
 
-        // Add CHECK constraint for payment_mode
-        DB::statement("
-            ALTER TABLE employee_transactions
-            ADD CONSTRAINT employee_transactions_payment_mode_check
-            CHECK (payment_mode IN ('cash','bank','mobile_banking','cheque','adjustment'))
-        ");
+            // Add CHECK constraint for payment_mode
+            DB::statement("
+                ALTER TABLE employee_transactions
+                ADD CONSTRAINT employee_transactions_payment_mode_check
+                CHECK (payment_mode IN ('cash','bank','mobile_banking','cheque','adjustment'))
+            ");
+        }
     }
 
     public function down(): void
