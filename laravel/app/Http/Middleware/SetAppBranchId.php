@@ -60,18 +60,23 @@ class SetAppBranchId
                 // to send the statement as-is without PDO binding.
                 $safeBranchId = (int) ($branchId > 0 ? $branchId : 0);
                 $safeIsAdmin  = $isAdmin === 'true' ? 'true' : 'false';
-                DB::unprepared("SET app.branch_id = {$safeBranchId}");
-                DB::unprepared("SET app.is_admin = {$safeIsAdmin}");
 
-                // Phase 1.3: Set request context for financial audit trail triggers.
-                // These GUCs are read by fn_financial_audit_trigger() to capture
-                // the request path, IP, and request ID in the audit log.
+                // PERF: Combine all 5 GUC SET statements into a single round-trip.
+                // Previously each SET was a separate DB::unprepared() call, adding 4
+                // extra PostgreSQL round-trips on every authenticated request.
                 $safePath = addcslashes($request->path() ?? '', "'\\");
                 $safeIp   = addcslashes($request->ip() ?? '', "'\\");
-                $safeRid  = addcslashes($request->header('X-Request-ID') ?? ($request->input('request_id') ?? uniqid('req_', true)), "'\\");
-                DB::unprepared("SET app.request_path = '{$safePath}'");
-                DB::unprepared("SET app.request_ip = '{$safeIp}'");
-                DB::unprepared("SET app.request_id = '{$safeRid}'");
+                $safeRid  = addcslashes(
+                    $request->header('X-Request-ID') ?? ($request->input('request_id') ?? uniqid('req_', true)),
+                    "'\\"
+                );
+                DB::unprepared(
+                    "SET app.branch_id = {$safeBranchId}; " .
+                    "SET app.is_admin = {$safeIsAdmin}; " .
+                    "SET app.request_path = '{$safePath}'; " .
+                    "SET app.request_ip = '{$safeIp}'; " .
+                    "SET app.request_id = '{$safeRid}'"
+                );
             } catch (\Throwable $e) {
                 // If GUC doesn't exist yet (migration not run), silently skip.
                 // This allows code deployment before migration.

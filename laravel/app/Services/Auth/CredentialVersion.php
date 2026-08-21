@@ -2,6 +2,7 @@
 
 namespace App\Services\Auth;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -13,6 +14,11 @@ use Illuminate\Support\Facades\Log;
  * role change, or admin force-logout), all other sessions for that user
  * are invalidated because the session's stored credential_version no longer
  * matches the DB value. Comparison uses hash_equals() for constant-time.
+ *
+ * PERF: The session already stores credential_version. Instead of querying
+ * the DB on every single request, we cache the DB value for 60 seconds.
+ * Credential changes are rare (password/role changes), so 60s staleness
+ * is acceptable — the bump() method clears the cache immediately.
  */
 class CredentialVersion
 {
@@ -48,6 +54,10 @@ class CredentialVersion
                     'credential_version' => DB::raw('credential_version + 1'),
                     'updated_at' => now(),
                 ]);
+
+            // Clear the cached version so the next isValid() call
+            // fetches the fresh value from DB.
+            Cache::forget("cred_ver:{$userId}");
         } catch (\Throwable $e) {
             Log::error('CredentialVersion::bump failed', [
                 'user_id' => $userId,
@@ -59,16 +69,24 @@ class CredentialVersion
     /**
      * Check if the session's stored version matches the DB version.
      * Uses hash_equals() for constant-time comparison.
+     *
+     * PERF: Caches the DB value for 60 seconds to avoid a DB query on
+     * every authenticated request. The cache is cleared on bump().
      */
     public static function isValid(int $userId, string $sessionVersion): bool
     {
-        $currentVersion = self::fetch($userId);
-        if ($currentVersion === null) {
-            return false;
-        }
         if ($sessionVersion === '') {
             return false;
         }
+
+        $currentVersion = Cache::remember("cred_ver:{$userId}", 60, function () use ($userId) {
+            return self::fetch($userId);
+        });
+
+        if ($currentVersion === null) {
+            return false;
+        }
+
         return hash_equals($currentVersion, $sessionVersion);
     }
 }

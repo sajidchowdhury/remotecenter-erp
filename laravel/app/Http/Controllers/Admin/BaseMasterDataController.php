@@ -199,7 +199,11 @@ abstract class BaseMasterDataController extends Controller
         $validated = $request->validate($this->validationRules());
 
         // Set created_by from the authenticated user (if the table has the column).
-        $columns = \Illuminate\Support\Facades\Schema::getColumnListing(($this->modelClass)::make()->getTable());
+        // PERF: Cache the column listing per table (schema rarely changes).
+        $table = (new ($this->modelClass))->getTable();
+        $columns = \Illuminate\Support\Facades\Cache::remember("schema_cols:{$table}", 86400, fn() =>
+            \Illuminate\Support\Facades\Schema::getColumnListing($table)
+        );
         if (in_array('created_by', $columns)) {
             $validated['created_by'] = Auth::id();
         }

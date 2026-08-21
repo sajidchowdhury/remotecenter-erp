@@ -739,43 +739,51 @@ class BranchDemandRepricingService
 
         $demandItems = $query->get();
 
-        // For each demand item, find sales in the period and check if they
-        // are within the locked price range
-        $warnings = [];
+        // PERF: Batch-load all sales for the demand items in a single query
+        // instead of N+1 (one query per demand item). This eliminates the
+        // per-item loop that caused timeout on first visit with cold OPcache.
+        if ($demandItems->isEmpty()) {
+            return [];
+        }
+
+        $productIds = $demandItems->pluck('product_id')->unique()->toArray();
+        $allSales = DB::table('sales_invoice_items as sii')
+            ->join('sales_invoices as si', 'sii.sales_invoice_id', '=', 'si.id')
+            ->where('si.branch_id', $branchId)
+            ->whereIn('sii.product_id', $productIds)
+            ->where('si.status', '!=', 'cancelled')
+            ->when($dateFrom, fn($q) => $q->where('si.invoice_date', '>=', $dateFrom))
+            ->when($dateTo, fn($q) => $q->where('si.invoice_date', '<=', $dateTo))
+            ->select([
+                'sii.product_id',
+                'si.id as invoice_id',
+                'si.invoice_code',
+                'si.invoice_date',
+                'sii.qty',
+                'sii.rate',
+                'sii.amount',
+            ])
+            ->get()
+            ->groupBy('product_id');
+
+        // Build a lookup map: product_id => demand_item (for locked price range)
+        $itemByProduct = [];
         foreach ($demandItems as $di) {
-            $salesQuery = DB::table('sales_invoice_items as sii')
-                ->join('sales_invoices as si', 'sii.sales_invoice_id', '=', 'si.id')
-                ->where('si.branch_id', $branchId)
-                ->where('sii.product_id', $di->product_id)
-                ->where('si.status', '!=', 'cancelled')
-                ->select([
-                    'si.id as invoice_id',
-                    'si.invoice_code',
-                    'si.invoice_date',
-                    'sii.qty',
-                    'sii.rate',
-                    // FINANCE-2 (G-357): `sales_invoice_items` has NO `total`
-                    // column — the correct column is `amount` (GENERATED
-                    // STORED: qty × rate, per `04_sales.sql:114` and the
-                    // SalesInvoiceItem model @property). The previous
-                    // `sii.total` selection threw `SQLSTATE[42703]: column
-                    // "sii.total" does not exist` on every repricing audit run.
-                    'sii.amount',
-                ]);
+            $itemByProduct[(int) $di->product_id] = $di;
+        }
 
-            if ($dateFrom) {
-                $salesQuery->where('si.invoice_date', '>=', $dateFrom);
-            }
-            if ($dateTo) {
-                $salesQuery->where('si.invoice_date', '<=', $dateTo);
+        $warnings = [];
+        foreach ($allSales as $productId => $sales) {
+            $di = $itemByProduct[(int) $productId] ?? null;
+            if (!$di) {
+                continue;
             }
 
-            $sales = $salesQuery->get();
+            $lockedMin = (float) $di->locked_min;
+            $lockedMax = (float) $di->locked_max;
 
             foreach ($sales as $sale) {
                 $saleRate = (float) $sale->rate;
-                $lockedMin = (float) $di->locked_min;
-                $lockedMax = (float) $di->locked_max;
 
                 if ($saleRate < $lockedMin || $saleRate > $lockedMax) {
                     $warnings[] = [

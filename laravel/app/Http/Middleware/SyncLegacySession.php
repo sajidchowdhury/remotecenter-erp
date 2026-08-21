@@ -85,7 +85,7 @@ class SyncLegacySession
      */
     private function loginFromLegacy(int $userId, array $legacyData, string $sessionId): void
     {
-        $user = User::active()->with('employee')->find($userId);
+        $user = User::active()->with('employee.branch')->find($userId);
 
         if (!$user || !$user->employee || !$user->employee->is_active) {
             // User no longer exists or is inactive — destroy the legacy session.
