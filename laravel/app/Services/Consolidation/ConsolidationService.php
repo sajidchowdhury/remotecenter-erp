@@ -810,7 +810,7 @@ SQL;
                     'error'       => $error,
                     'trigger'     => 'ConsolidationService::refreshMaterializedViews',
                 ]),
-                'changed_columns'  => '[]',
+                'changed_columns'  => DB::raw("ARRAY[]::TEXT[]"),
                 'performed_by'     => $this->resolveAuditUser(),
                 'db_session_user'  => null,
                 'branch_id'        => $this->resolveAuditBranchId(),

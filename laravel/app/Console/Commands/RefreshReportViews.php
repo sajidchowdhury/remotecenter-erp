@@ -176,7 +176,7 @@ class RefreshReportViews extends Command
                     'error'       => $error,
                     'trigger'     => 'artisan:reports:refresh',
                 ]),
-                'changed_columns'  => '[]',
+                'changed_columns'  => DB::raw("ARRAY[]::TEXT[]"),
                 'performed_by'     => $performedBy,
                 'db_session_user'  => null,
                 'branch_id'        => $branchId,
