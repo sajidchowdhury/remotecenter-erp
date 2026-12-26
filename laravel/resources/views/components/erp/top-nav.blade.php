@@ -35,6 +35,20 @@
     $initials = $employeeName
         ? strtoupper(mb_substr($employeeName, 0, 1) . (mb_substr($employeeName, 1, 1) ?: ''))
         : strtoupper(mb_substr($userName, 0, 1));
+
+    // Top-right user dropdown: self-service links. Both target routes are
+    // write-access resources gated role:admin in routes/web.php, so the
+    // items are offered ONLY to admin/superadmin — mirroring EnsureRole so
+    // nobody clicks into a "You do not have permission" bounce. Non-admins
+    // keep the Dashboard link instead.
+    $selfUser = auth()->user();
+    $canSelfService = $selfUser?->isAdmin() ?? false;
+    $profileUrl = ($canSelfService && $selfUser?->employee?->id)
+        ? route('admin.employees.edit', $selfUser->employee->id)
+        : null;
+    $passwordUrl = $canSelfService && $selfUser
+        ? route('admin.users.edit', $selfUser->id)
+        : null;
 @endphp
 
 <style>
@@ -272,11 +286,27 @@
                         </div>
                     </li>
                     <li><hr class="dropdown-divider"></li>
-                    <li>
-                        <a class="dropdown-item" href="{{ route('dashboard') }}">
-                            <i class="fas fa-gauge-high me-2 text-indigo-400"></i> Dashboard
-                        </a>
-                    </li>
+                    @if ($canSelfService)
+                        {{-- Both routes are role:admin — only admins see these. --}}
+                        @if ($profileUrl)
+                        <li>
+                            <a class="dropdown-item" href="{{ $profileUrl }}">
+                                <i class="fas fa-user-pen me-2 text-indigo-400"></i> Change Profile
+                            </a>
+                        </li>
+                        @endif
+                        <li>
+                            <a class="dropdown-item" href="{{ $passwordUrl }}">
+                                <i class="fas fa-key me-2 text-indigo-400"></i> Change Password
+                            </a>
+                        </li>
+                    @else
+                        <li>
+                            <a class="dropdown-item" href="{{ route('dashboard') }}">
+                                <i class="fas fa-gauge-high me-2 text-indigo-400"></i> Dashboard
+                            </a>
+                        </li>
+                    @endif
                     <li><hr class="dropdown-divider"></li>
                     <li>
                         <form method="POST" action="{{ route('logout') }}">
