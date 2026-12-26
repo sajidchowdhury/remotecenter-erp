@@ -60,9 +60,20 @@
     .notif-pulse { animation: notifPulse 2s ease-in-out infinite; }
 
     /* ── Top nav bar ── */
+    /* position/top/z-index are declared here in plain CSS (NOT as Tailwind
+       utilities) so the stacking context is guaranteed even when the
+       committed rc-erp.css build is stale. The Tailwind classes
+       `sticky top-0 z-[1100]` in the markup are a redundant backup — the
+       compiled CSS may lag behind new utility classes until a rebuild. */
     .rc-topnav {
         background: #ffffff;
         border-bottom: 1px solid #e2e8f0;
+        position: sticky;
+        top: 0;
+        /* Above sidebar (1050), footer dropup (1046), page content
+           (position:relative cards/panels); below toasts (1080 fixed
+           container is a sibling, fine) and modals (~1055+). */
+        z-index: 1100;
     }
     .rc-topnav-inner {
         display: flex;

@@ -90,9 +90,34 @@
     #perf-dashboard .perf-hero select.form-select {
         background-color: rgba(255, 255, 255, 0.97);
         border: 0;
+        border-radius: 0.65rem;
         font-weight: 600;
+        padding-left: 0.9rem;
         min-width: 280px;
+        max-width: 100%;
         box-shadow: 0 4px 20px -4px rgba(0,0,0,0.3);
+    }
+    /* Employee switcher must NEVER spill outside the hero card. The old
+       nowrap form (label + min-width:280px select) could not shrink on
+       narrow viewports, so the white pill overflowed the gradient card and
+       was clipped by the viewport edge (text flush at x=0, no padding).
+       Fix: let both flex children shrink, wrap the form, and go
+       full-width below 576px. */
+    #perf-dashboard .perf-hero > div,
+    #perf-dashboard .perf-hero form {
+        min-width: 0;
+    }
+    #perf-dashboard .perf-hero form {
+        flex-wrap: wrap;
+    }
+    @media (max-width: 575.98px) {
+        #perf-dashboard .perf-hero form { width: 100%; }
+        #perf-dashboard .perf-hero form label { display: none; }
+        #perf-dashboard .perf-hero select.form-select {
+            min-width: 0;
+            width: 100%;
+            flex: 1 1 auto;
+        }
     }
 
     /* Period switcher — pill bar */
