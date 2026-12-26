@@ -223,6 +223,15 @@
                         <i class="fas fa-chevron-left"></i>
                     </button>
                 </div>
+
+                {{-- Menu search — filters the whole (permission-filtered) menu tree.
+                     The index MUST be computed before the component tag: Blade
+                     evaluates :menu-index at this point in the render order. --}}
+                @php
+                    $menuIndex = app(\App\Services\MenuService::class)->getFlatMenuIndex(auth()->user());
+                @endphp
+                <x-erp.sidebar-search :menu-index="$menuIndex" />
+
                 <ul class="nav flex-column" id="sidebarMenu">
                     @php
                         $menuTree = app(\App\Services\MenuService::class)->getUserMenuTree(auth()->user());

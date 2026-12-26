@@ -41,6 +41,72 @@ class MenuService
     }
 
     /**
+     * Get a flat, permission-filtered menu index for the sidebar search.
+     *
+     * Flattens getUserMenuTree() (already filtered by: menu is active +
+     * user's can_view permissions, admin bypass) into a list of entries the
+     * sidebar search component can client-side filter. Because it reuses the
+     * exact same tree the sidebar renders, a user can only ever search — and
+     * therefore only ever navigate to — menus they are permitted to see.
+     *
+     * Each entry:
+     *   id        menu id (0 for synthetic UI entries)
+     *   name      menu_label
+     *   url       resolved route ('#' when unmapped)
+     *   icon      font-awesome class
+     *   path      ancestor labels, e.g. ['Reports', 'Sales'] — shown as breadcrumb
+     *   level     1 = top-level, 2 = child, 3 = grandchild
+     *   group     true when the entry has children (opens its submenu instead of navigating)
+     *   chain     submenu selectors to open when revealing this entry's group
+     *             (e.g. ['#menu-5', '#submenu-12']) — matches the sidebar's
+     *             menu-{id} / submenu-{id} container ids
+     *
+     * @param User $user
+     * @return array
+     */
+    public function getFlatMenuIndex(User $user): array
+    {
+        $flat = [];
+
+        $walk = function (array $items, array $path, array $chain, int $level) use (&$flat, &$walk): void {
+            foreach ($items as $item) {
+                $hasChildren = !empty($item['children']);
+                $ownChain = $chain;
+
+                if ($hasChildren) {
+                    // Mirror the sidebar markup: level-1 parents open `#menu-{id}`,
+                    // deeper parents open `#submenu-{id}`.
+                    $ownChain[] = ($level === 1 ? '#menu-' : '#submenu-') . $item['id'];
+                }
+
+                $flat[] = [
+                    'id' => $item['id'],
+                    'name' => $item['menu_name'],
+                    'url' => $item['url'],
+                    'icon' => $item['icon'],
+                    'path' => $path,
+                    'level' => $level,
+                    'group' => $hasChildren,
+                    'chain' => $ownChain,
+                ];
+
+                if ($hasChildren) {
+                    $walk(
+                        $item['children'],
+                        array_merge($path, [$item['menu_name']]),
+                        $ownChain,
+                        $level + 1
+                    );
+                }
+            }
+        };
+
+        $walk($this->getUserMenuTree($user), [], [], 1);
+
+        return $flat;
+    }
+
+    /**
      * Build the menu tree from DB, filtered by user permissions.
      */
     private function buildMenuTree(User $user): array
