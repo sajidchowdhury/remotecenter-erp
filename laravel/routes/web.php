@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\EmployeeController;
 use App\Http\Controllers\Admin\BankController;
 use App\Http\Controllers\Admin\LedgerController;
 use App\Http\Controllers\Admin\BranchController;
+use App\Http\Controllers\Admin\BroadcastMessageController;
 use App\Http\Controllers\Admin\WarehouseController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\ReportController;
@@ -1733,6 +1734,27 @@ Route::middleware('auth')->group(function () {
         Route::post('inbox/read-all', [NotificationController::class, 'markAllRead'])->name('markAllRead');
         Route::get('unread-count', [NotificationController::class, 'unreadCount'])->name('unreadCount');
         Route::get('recent', [NotificationController::class, 'recent'])->name('recent');
+    });
+
+    // ============================================================
+    // Broadcast Messages — scrolling notice ticker (admin → all users).
+    // The admin publishes a message; every user sees it as an always-
+    // visible scrolling marquee bar directly under the top nav — NO
+    // button, NO click-to-open: visibility itself is the feature.
+    // Multiple messages scroll in one continuous loop.
+    //
+    // Admin/superadmin only (role:admin; EnsureRole lets superadmin
+    // through on every route). There is deliberately NO read route: the
+    // ticker component queries the 60s-cached BroadcastMessage payload
+    // on every page render (BroadcastMessage::tickerMessages()).
+    // ============================================================
+    Route::prefix('admin/broadcast-messages')->name('admin.broadcast-messages.')->middleware('role:admin')->group(function () {
+        Route::get('/', [BroadcastMessageController::class, 'index'])->name('index');
+        Route::post('/', [BroadcastMessageController::class, 'store'])->name('store');
+        Route::get('{id}/edit', [BroadcastMessageController::class, 'edit'])->name('edit')->whereNumber('id');
+        Route::post('{id}', [BroadcastMessageController::class, 'update'])->name('update')->whereNumber('id');
+        Route::post('{id}/toggle', [BroadcastMessageController::class, 'toggle'])->name('toggle')->whereNumber('id');
+        Route::delete('{id}', [BroadcastMessageController::class, 'destroy'])->name('destroy')->whereNumber('id');
     });
 
     // ============================================================

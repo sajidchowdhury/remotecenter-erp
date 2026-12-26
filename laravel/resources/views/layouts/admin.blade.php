@@ -209,6 +209,9 @@
     {{-- ==================== HEADER (unified top-nav component — shared with x-layouts.erp) ==================== --}}
     <x-erp.top-nav />
 
+    {{-- ==================== BROADCAST NOTICE TICKER (always visible, scrolls under the nav; renders nothing when there are no messages) ==================== --}}
+    <x-erp.message-ticker />
+
     {{-- ==================== MAIN LAYOUT ==================== --}}
     <div class="container-fluid flex-1">
         <div class="row">

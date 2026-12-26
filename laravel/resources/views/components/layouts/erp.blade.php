@@ -235,6 +235,9 @@
     {{-- ==================== STICKY NAV (unified top-nav component — shared with layouts.admin) ==================== --}}
     <x-erp.top-nav :tabs="$tabs" />
 
+    {{-- ==================== BROADCAST NOTICE TICKER (always visible, scrolls under the nav; renders nothing when there are no messages) ==================== --}}
+    <x-erp.message-ticker />
+
     {{-- ==================== MAIN LAYOUT: SIDEBAR + CONTENT ==================== --}}
     <div class="container-fluid flex-1">
         <div class="row">
