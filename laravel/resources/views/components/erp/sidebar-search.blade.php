@@ -98,8 +98,12 @@
 </div>
 
 {{-- Index payload. JSON_HEX_* flags guarantee the payload can never break out
-     of this script tag, even with hostile menu labels. --}}
-<script type="application/json" id="menuSearchIndexData">{{ @json($searchIndex, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) }}</script>
+     of this script tag, even with hostile menu labels. NOTE: @json must be used
+     as a bare directive — wrapping it in {{ }} makes the Statements pass compile
+     it INSIDE the echo, producing nested <?php tags and a ParseError (HTTP 500)
+     at render time. view:cache does not validate generated PHP, so the bug
+     only surfaced in the browser. --}}
+<script type="application/json" id="menuSearchIndexData">@json($searchIndex, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)</script>
 
 <style>
     /* ===== Sidebar menu search (scoped to #sidebar) ===== */
