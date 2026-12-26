@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Helpers\ReportsCatalog;
 use App\Models\Menu;
 use App\Models\User;
 use App\Models\UserMenuPermission;
@@ -49,6 +50,10 @@ class MenuService
      * exact same tree the sidebar renders, a user can only ever search — and
      * therefore only ever navigate to — menus they are permitted to see.
      *
+     * ReportsCatalog reports (the /admin/reports hub, NOT rows in the menus
+     * table) are appended afterwards, each gated exactly like its route —
+     * see reportCatalogIndex() / canUserAccessReportRoute().
+     *
      * Each entry:
      *   id        menu id (0 for synthetic UI entries)
      *   name      menu_label
@@ -60,6 +65,7 @@ class MenuService
      *   chain     submenu selectors to open when revealing this entry's group
      *             (e.g. ['#menu-5', '#submenu-12']) — matches the sidebar's
      *             menu-{id} / submenu-{id} container ids
+     *   source    'menu' = menus-table entry, 'catalog' = ReportsCatalog report
      *
      * @param User $user
      * @return array
@@ -67,8 +73,9 @@ class MenuService
     public function getFlatMenuIndex(User $user): array
     {
         $flat = [];
+        $urls = [];
 
-        $walk = function (array $items, array $path, array $chain, int $level) use (&$flat, &$walk): void {
+        $walk = function (array $items, array $path, array $chain, int $level) use (&$flat, &$urls, &$walk): void {
             foreach ($items as $item) {
                 $hasChildren = !empty($item['children']);
                 $ownChain = $chain;
@@ -88,7 +95,9 @@ class MenuService
                     'level' => $level,
                     'group' => $hasChildren,
                     'chain' => $ownChain,
+                    'source' => 'menu',
                 ];
+                $urls[] = $item['url'];
 
                 if ($hasChildren) {
                     $walk(
@@ -103,7 +112,113 @@ class MenuService
 
         $walk($this->getUserMenuTree($user), [], [], 1);
 
+        // The 32 reports of ReportsCatalog (the /admin/reports hub) are NOT
+        // rows in the menus table, so the tree walk above can never surface
+        // them by name. Append them here — each entry is gated exactly like
+        // its route (see canUserAccessReportRoute), so search can never offer
+        // a report the user's role would get a 403 on.
+        foreach ($this->reportCatalogIndex($user, $urls) as $entry) {
+            $flat[] = $entry;
+        }
+
         return $flat;
+    }
+
+    /**
+     * Route-gate map for ReportsCatalog entries, mirroring the middleware on
+     * each report's route in routes/web.php. Search visibility === route
+     * access.
+     *
+     *   'default' → the whole admin/reports.* prefix group
+     *               (role:accountant,manager,admin) + Budget Variance
+     *               (same gate on its group).
+     *   Warehouse Transfer Summary / ABC Classification sit on
+     *               stock/transfer routes gated role:admin,manager,
+     *               warehouse_manager,accountant.
+     *   Purchase Audit Checklist is gated role:admin,manager,accountant.
+     *   Reconciliation Hub is auth-only → [] (every logged-in user).
+     *   Branch Demand & Approval is gated menu.permission:branchdemand —
+     *               special-cased in canUserAccessReportRoute() via canView().
+     */
+    private const REPORT_ROUTE_GATES = [
+        'default'                           => ['accountant', 'manager', 'admin'],
+        'admin.warehouse-transfers.summary' => ['admin', 'manager', 'warehouse_manager', 'accountant'],
+        'admin.stock-take.abc-report'       => ['admin', 'manager', 'warehouse_manager', 'accountant'],
+        'admin.purchase-audit.checklist'    => ['admin', 'manager', 'accountant'],
+        'admin.reconciliation.index'        => [],
+    ];
+
+    /**
+     * Build the search-index entries for the ReportsCatalog reports the user
+     * may access.
+     *
+     * @param array $existingUrls URLs already offered by the menu tree, so a
+     *                            report reachable via a menu row is not listed
+     *                            twice.
+     * @return array<int, array> same shape as getFlatMenuIndex() entries
+     */
+    private function reportCatalogIndex(User $user, array $existingUrls): array
+    {
+        $entries = [];
+
+        foreach (ReportsCatalog::all() as $report) {
+            if (! $this->canUserAccessReportRoute($user, $report['route'])) {
+                continue;
+            }
+
+            try {
+                $url = route($report['route'], ReportsCatalog::buildRunParams($report, 'mtd'));
+            } catch (\Throwable) {
+                continue; // route not registered in this environment — skip
+            }
+
+            if (in_array($url, $existingUrls, true)) {
+                continue; // already reachable via the menus table
+            }
+
+            $entries[] = [
+                'id' => 0,
+                'name' => $report['title'],
+                'url' => $url,
+                'icon' => str_starts_with($report['icon'], 'fas ')
+                    ? $report['icon'] : 'fas ' . $report['icon'],
+                'path' => ['Reports', $report['category_label']],
+                'level' => 1,
+                'group' => false,
+                'chain' => [],
+                'source' => 'catalog',
+            ];
+        }
+
+        return $entries;
+    }
+
+    /**
+     * Mirror the route middleware for a catalog report's route — the exact
+     * rule EnsureRole / EnsureMenuPermission will apply when the user clicks
+     * the search result.
+     */
+    private function canUserAccessReportRoute(User $user, string $routeName): bool
+    {
+        // Superadmin always passes (mirrors EnsureRole).
+        if ($user->getRole() === 'superadmin') {
+            return true;
+        }
+
+        // Branch Demand & Approval Report: gated by menu permission
+        // (menu.permission:branchdemand), not by role. canView() has the
+        // admin bypass built in.
+        if ($routeName === 'admin.branch-demands.weekly-report') {
+            return $this->canView($user, 'branchdemand');
+        }
+
+        $roles = self::REPORT_ROUTE_GATES[$routeName] ?? self::REPORT_ROUTE_GATES['default'];
+
+        if ($roles === []) {
+            return true; // auth-only route
+        }
+
+        return $user->hasRole(...$roles);
     }
 
     /**

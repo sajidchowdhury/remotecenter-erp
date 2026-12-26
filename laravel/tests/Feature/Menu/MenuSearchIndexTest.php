@@ -111,29 +111,32 @@ class MenuSearchIndexTest extends TestCase
         $admin = $this->makeRoleUser('admin');
 
         $index = app(MenuService::class)->getFlatMenuIndex($admin);
+        // ReportsCatalog reports are appended after menu entries; these tests
+        // pin the MENU half, so filter catalog entries out first.
+        $menuOnly = array_values(array_filter($index, fn ($e) => ($e['source'] ?? 'menu') === 'menu'));
 
-        $this->assertCount(4, $index);
+        $this->assertCount(4, $menuOnly);
         $this->assertSame(
             ['Inventory', 'Warehouse Transfer', 'Stock', 'Stock Take'],
-            array_column($index, 'name')
+            array_column($menuOnly, 'name')
         );
 
         // Top-level group: opens via #menu-{id}, breadcrumb empty.
-        $inventory = $index[0];
+        $inventory = $menuOnly[0];
         $this->assertTrue($inventory['group']);
         $this->assertSame(['#menu-' . $f['inventory']->id], $inventory['chain']);
         $this->assertSame([], $inventory['path']);
         $this->assertSame(1, $inventory['level']);
 
         // Leaf under Inventory: navigable, breadcrumb shows its section.
-        $transfer = $index[1];
+        $transfer = $menuOnly[1];
         $this->assertFalse($transfer['group']);
         $this->assertSame(['Inventory'], $transfer['path']);
         $this->assertSame(2, $transfer['level']);
 
         // Nested group: chain carries the FULL ancestor path (#menu-{grandparent}
         // + #submenu-{own}) so the UI can open nested submenus in one click.
-        $stock = $index[2];
+        $stock = $menuOnly[2];
         $this->assertTrue($stock['group']);
         $this->assertSame(
             ['#menu-' . $f['inventory']->id, '#submenu-' . $f['stock']->id],
@@ -142,7 +145,7 @@ class MenuSearchIndexTest extends TestCase
         $this->assertSame(['Inventory'], $stock['path']);
 
         // Grandchild leaf: two-level breadcrumb.
-        $take = $index[3];
+        $take = $menuOnly[3];
         $this->assertFalse($take['group']);
         $this->assertSame(['Inventory', 'Stock'], $take['path']);
         $this->assertSame(3, $take['level']);
@@ -155,10 +158,11 @@ class MenuSearchIndexTest extends TestCase
         $admin = $this->makeRoleUser('admin');
 
         $index = app(MenuService::class)->getFlatMenuIndex($admin);
+        $menuOnly = array_values(array_filter($index, fn ($e) => ($e['source'] ?? 'menu') === 'menu'));
 
         $this->assertSame(
             ['Inventory', 'Stock', 'Stock Take'],
-            array_column($index, 'name')
+            array_column($menuOnly, 'name')
         );
     }
 
@@ -178,12 +182,13 @@ class MenuSearchIndexTest extends TestCase
         $this->grant($user, $f['take']);
 
         $index = app(MenuService::class)->getFlatMenuIndex($user);
+        $menuOnly = array_values(array_filter($index, fn ($e) => ($e['source'] ?? 'menu') === 'menu'));
 
         $this->assertSame(
             ['Inventory', 'Stock', 'Stock Take'],
-            array_column($index, 'name')
+            array_column($menuOnly, 'name')
         );
-        $this->assertNotContains('Warehouse Transfer', array_column($index, 'name'));
+        $this->assertNotContains('Warehouse Transfer', array_column($menuOnly, 'name'));
     }
 
     public function test_non_admin_cannot_see_menu_with_can_view_false(): void
@@ -196,8 +201,9 @@ class MenuSearchIndexTest extends TestCase
         $this->grant($user, $f['transfer'], false);
 
         $index = app(MenuService::class)->getFlatMenuIndex($user);
+        $menuOnly = array_values(array_filter($index, fn ($e) => ($e['source'] ?? 'menu') === 'menu'));
 
-        $this->assertSame(['Inventory'], array_column($index, 'name'));
+        $this->assertSame(['Inventory'], array_column($menuOnly, 'name'));
     }
 
     /**
@@ -214,15 +220,97 @@ class MenuSearchIndexTest extends TestCase
         $this->grant($user, $f['take']); // grandchild only — no chain to a root
 
         $index = app(MenuService::class)->getFlatMenuIndex($user);
+        $menuOnly = array_values(array_filter($index, fn ($e) => ($e['source'] ?? 'menu') === 'menu'));
 
-        $this->assertSame([], $index);
+        $this->assertSame([], $menuOnly);
     }
 
-    public function test_user_without_any_permissions_gets_empty_index(): void
+    public function test_user_without_any_permissions_gets_empty_menu_index(): void
     {
         $this->makeMenuFixture();
-        $user = $this->makeRoleUser('salesman');
+        $salesman = $this->makeRoleUser('salesman');
 
-        $this->assertSame([], app(MenuService::class)->getFlatMenuIndex($user));
+        $index = app(MenuService::class)->getFlatMenuIndex($salesman);
+        $menuOnly = array_values(array_filter($index, fn ($e) => ($e['source'] ?? 'menu') === 'menu'));
+
+        $this->assertSame([], $menuOnly);
+    }
+
+    // ====================================================================
+    // ReportsCatalog — the /admin/reports hub surfaced in sidebar search,
+    // each entry gated exactly like its route middleware
+    // ====================================================================
+
+    public function test_accountant_gets_role_permitted_catalog_reports(): void
+    {
+        $accountant = $this->makeRoleUser('accountant');
+
+        $index = app(MenuService::class)->getFlatMenuIndex($accountant);
+        $names = array_column($index, 'name');
+
+        $this->assertContains('Trial Balance', $names);
+        $this->assertContains('Profit & Loss', $names);
+        $this->assertContains('Reconciliation Hub', $names); // auth-only route
+
+        $trial = $index[array_search('Trial Balance', $names)];
+        $this->assertSame('catalog', $trial['source']);
+        $this->assertSame(['Reports', 'Finance & Control'], $trial['path']);
+        $this->assertFalse($trial['group']);
+        $this->assertSame([], $trial['chain']);
+
+        $report = \App\Helpers\ReportsCatalog::get('trial_balance');
+        $this->assertSame(
+            route($report['route'], \App\Helpers\ReportsCatalog::buildRunParams($report, 'mtd')),
+            $trial['url']
+        );
+    }
+
+    public function test_salesman_only_gets_auth_only_catalog_reports(): void
+    {
+        $this->makeMenuFixture();
+        $salesman = $this->makeRoleUser('salesman');
+
+        $index = app(MenuService::class)->getFlatMenuIndex($salesman);
+
+        // No menu permissions + no reports role → only auth-only catalog
+        // routes may appear (Reconciliation Hub).
+        $this->assertSame(['Reconciliation Hub'], array_column($index, 'name'));
+    }
+
+    public function test_warehouse_manager_gets_stock_reports_not_financial(): void
+    {
+        $wm = $this->makeRoleUser('warehouse_manager');
+
+        $names = array_column(app(MenuService::class)->getFlatMenuIndex($wm), 'name');
+
+        $this->assertContains('Warehouse Transfer Summary', $names);
+        $this->assertContains('ABC Classification', $names);
+        $this->assertNotContains('Trial Balance', $names);            // role:accountant,manager,admin
+        $this->assertNotContains('Purchase Audit Checklist', $names); // role:admin,manager,accountant
+    }
+
+    public function test_branch_demand_report_follows_menu_permission(): void
+    {
+        $wm = $this->makeRoleUser('warehouse_manager');
+
+        // Without the branchdemand menu permission → not offered
+        // (mirrors menu.permission:branchdemand on the route).
+        $names = array_column(app(MenuService::class)->getFlatMenuIndex($wm), 'name');
+        $this->assertNotContains('Branch Demand & Approval Report', $names);
+
+        // Grant can_view on the branchdemand menu → now offered.
+        $menu = Menu::create([
+            'menu_label' => 'Branch Demand',
+            'controller' => 'branchdemand',
+            'icon'       => 'fas fa-share-nodes',
+            'parent_id'  => 0,
+            'sort_order' => 9,
+            'is_active'  => true,
+        ]);
+        $this->grant($wm, $menu);
+        Cache::flush();
+
+        $names = array_column(app(MenuService::class)->getFlatMenuIndex($wm), 'name');
+        $this->assertContains('Branch Demand & Approval Report', $names);
     }
 }
