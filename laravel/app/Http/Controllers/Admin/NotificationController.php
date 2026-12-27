@@ -100,6 +100,45 @@ class NotificationController extends Controller
     }
 
     /**
+     * Send an admin-authored instant notice ("Broadcast a Notice" card on
+     * the Rules page) → NotificationService::sendNotice().
+     *
+     * Delivered through the standard notifications pipeline (ERPNotification,
+     * database channel): every recipient sees it in the bell dropdown +
+     * unread badge + inbox AND scrolling in the notice ticker under the top
+     * nav — no separate messaging system, no new menu entry.
+     */
+    public function sendNotice(Request $request)
+    {
+        $validated = $request->validate([
+            // 300 chars ≈ what comfortably fits a ticker pass before the loop repeats.
+            'message'  => ['required', 'string', 'max:300'],
+            'audience' => ['required', 'in:all,admin,manager,salesman,warehouse_manager,dispatcher,accountant,hr,user,specific'],
+            'user_id'  => ['nullable', 'integer', 'exists:users,id'],
+            'tone'     => ['required', 'in:info,success,warning,danger'],
+        ]);
+
+        if (($validated['audience'] ?? '') === 'specific' && empty($validated['user_id'])) {
+            return back()->withInput()->with('error', 'Specific user audience requires a user selection.');
+        }
+
+        $sent = $this->notificationService->sendNotice(
+            body: trim($validated['message']),
+            audience: $validated['audience'],
+            userId: $validated['user_id'] ?? null,
+            tone: $validated['tone'],
+            senderId: auth()->id(),
+        );
+
+        if ($sent === 0) {
+            return back()->with('error', 'No active users matched the selected audience — nothing was sent.');
+        }
+
+        return redirect()->route('admin.notifications.rules')
+            ->with('success', "Notice delivered to {$sent} user" . ($sent === 1 ? '' : 's') . " — it is now scrolling in their notice ticker and bell.");
+    }
+
+    /**
      * Update an existing notification rule (F-18b: multi-select recipients).
      *
      * WORKFLOWS-AUDIT-2 (G-184): NEW — previously no `updateRule` route

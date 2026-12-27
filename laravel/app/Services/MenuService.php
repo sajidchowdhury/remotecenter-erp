@@ -370,8 +370,6 @@ class MenuService
             'approval' => $action === 'workflows' ? 'admin.approvals.workflows' : 'admin.approvals.queue',
             // WORKFLOWS-AUDIT-2 (G-185): Notification Rules sidebar menu.
             'notification' => 'admin.notifications.rules',
-            // Broadcast Messages — scrolling notice ticker admin page.
-            'broadcastmessage' => 'admin.broadcast-messages.index',
             // Missing menu entries added 2026-09-09 — routes existed but had no menu row.
             'stocktransaction'       => 'admin.stock.transactions',
             'purchaseaudit'          => 'admin.purchase-audit.checklist',

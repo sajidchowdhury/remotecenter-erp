@@ -230,6 +230,125 @@ class NotificationService
     }
 
     /**
+     * Send an admin-authored instant notice ("Broadcast a Notice" card on
+     * the Notification Rules page).
+     *
+     * This is NOT a separate messaging system — it goes through the exact
+     * same pipeline as every other notification: an ERPNotification row in
+     * the standard `notifications` table (database channel), so it shows up
+     * in the bell dropdown + unread badge + inbox AND in the scrolling
+     * notice ticker under the top nav (which renders each user's unread
+     * notifications). Rule-based dispatch() remains event-driven; this is
+     * the free-form, human-typed path.
+     *
+     * @param string $body       The notice text (max 300 chars, validated at controller).
+     * @param string $audience   'all' | employee role key (admin, manager,
+     *                           salesman, warehouse_manager, dispatcher,
+     *                           accountant, hr, user) | 'specific'.
+     * @param int|null $userId   Recipient user id when $audience === 'specific'.
+     * @param string $tone       info | success | warning | danger → icon + color
+     *                           carried in the notification payload (bell + ticker chips).
+     * @param int|null $senderId For audit logging only (admin who clicked Send).
+     * @return int Number of users the notice was delivered to.
+     */
+    public function sendNotice(string $body, string $audience, ?int $userId = null, string $tone = 'info', ?int $senderId = null): int
+    {
+        $toneMeta = [
+            'info'    => ['icon' => 'fa-bullhorn',             'color' => 'info'],
+            'success' => ['icon' => 'fa-circle-check',         'color' => 'success'],
+            'warning' => ['icon' => 'fa-triangle-exclamation', 'color' => 'warning'],
+            'danger'  => ['icon' => 'fa-triangle-exclamation', 'color' => 'danger'],
+        ];
+        $meta = $toneMeta[$tone] ?? $toneMeta['info'];
+
+        // Recipient scope — active, non-deleted users (same base scope as
+        // resolveRecipients). Role audiences map to employee.role values;
+        // 'admin' covers both admin + superadmin (User::isAdmin()).
+        $roleMap = [
+            'admin'            => ['admin', 'superadmin'],
+            'manager'          => ['manager'],
+            'salesman'         => ['salesman'],
+            'warehouse_manager' => ['warehouse_manager'],
+            'dispatcher'       => ['dispatcher'],
+            'accountant'       => ['accountant'],
+            'hr'               => ['hr'],
+            'user'             => ['user', 'other'],
+        ];
+
+        if ($audience === 'specific' && $userId) {
+            $recipients = User::where('is_active', true)
+                ->whereNull('deleted_at')
+                ->where('id', $userId)
+                ->get();
+        } elseif ($audience !== 'all' && isset($roleMap[$audience])) {
+            $recipients = User::where('is_active', true)
+                ->whereNull('deleted_at')
+                ->whereHas('employee', fn ($q) => $q->whereIn('role', $roleMap[$audience]))
+                ->get();
+        } else {
+            $recipients = User::where('is_active', true)
+                ->whereNull('deleted_at')
+                ->get();
+        }
+
+        $sentCount = 0;
+        foreach ($recipients as $user) {
+            $user->notify(new ERPNotification(
+                title: 'Admin Notice',
+                body: $body,
+                event: 'manual_notice',
+                referenceType: 'manual_notice',
+                referenceId: null,
+                icon: $meta['icon'],
+                color: $meta['color'],
+                channels: ['database'],
+            ));
+            $sentCount++;
+
+            // Real-time toast via the same per-user SSE queue dispatch() uses.
+            if ($this->listenNotify) {
+                try {
+                    $this->listenNotify->publishToUser($user->id, 'rcerp_notification_dispatched', [
+                        'table'     => 'notifications',
+                        'action'    => 'INSERT',
+                        'id'        => 0,
+                        'branch_id' => $user->employee?->branch_id,
+                        'changes'   => [
+                            'event'           => 'manual_notice',
+                            'rule_id'         => 0,
+                            'rule_name'       => 'Admin Notice',
+                            'recipient_count' => $recipients->count(),
+                            'recipient_user_id' => $user->id,
+                            'title'           => 'Admin Notice',
+                            'body'            => $body,
+                            'reference_type'  => 'manual_notice',
+                            'reference_id'    => null,
+                            'icon'            => $meta['icon'],
+                            'color'           => $meta['color'],
+                        ],
+                    ]);
+                } catch (\Throwable $e) {
+                    Log::warning('NotificationService: manual notice SSE queue write failed', [
+                        'audience' => $audience,
+                        'user_id'  => $user->id,
+                        'error'    => $e->getMessage(),
+                    ]);
+                }
+            }
+        }
+
+        Log::info('Admin notice sent', [
+            'audience'   => $audience,
+            'user_id'    => $userId,
+            'tone'       => $tone,
+            'sender_id'  => $senderId,
+            'recipients' => $sentCount,
+        ]);
+
+        return $sentCount;
+    }
+
+    /**
      * Resolve the recipient users for a rule.
      *
      * F-18b: iterates every recipient-type selection on the rule (the

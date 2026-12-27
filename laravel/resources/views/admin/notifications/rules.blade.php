@@ -82,6 +82,113 @@
         </div>
     </header>
 
+    {{-- =================== BROADCAST A NOTICE (instant, via the normal notification pipeline) =================== --}}
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-3">
+            <form method="POST" action="{{ route('admin.notifications.sendNotice') }}" id="sendNoticeForm">
+                @csrf
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="rc-notice-icon"><i class="fas fa-bullhorn"></i></span>
+                    <div class="flex-grow-1">
+                        <div class="fw-bold">
+                            Broadcast a Notice
+                            <span class="badge rounded-pill bg-danger-subtle text-danger ms-1">scrolling ticker</span>
+                        </div>
+                        <div class="text-muted small">
+                            One-way message through the normal notification pipeline — every selected user sees it in their bell
+                            AND scrolling in the red notice ticker under their top nav. No click needed: it is simply visible.
+                        </div>
+                    </div>
+                </div>
+
+                <textarea class="form-control" name="message" id="noticeMessage" rows="2" maxlength="300" required
+                          placeholder="Type the notice — e.g. Office closed tomorrow after 2:00 PM. @ 300 chars max.">@old('message')</textarea>
+                <div class="text-muted small text-end mt-1" id="noticeCharCount">0 / 300</div>
+
+                <div class="row g-2 align-items-center">
+                    <div class="col-md-4">
+                        <label class="form-label small text-muted mb-1" for="noticeAudience">Show to</label>
+                        <select class="form-select form-select-sm" name="audience" id="noticeAudience">
+                            <option value="all" @selected(old('audience', 'all') === 'all')>Everyone (all active users)</option>
+                            <option value="admin" @selected(old('audience') === 'admin')>Admins &amp; Superadmins</option>
+                            <option value="manager" @selected(old('audience') === 'manager')>Managers</option>
+                            <option value="salesman" @selected(old('audience') === 'salesman')>Salesmen</option>
+                            <option value="warehouse_manager" @selected(old('audience') === 'warehouse_manager')>Warehouse Managers</option>
+                            <option value="dispatcher" @selected(old('audience') === 'dispatcher')>Dispatchers</option>
+                            <option value="accountant" @selected(old('audience') === 'accountant')>Accountants</option>
+                            <option value="hr" @selected(old('audience') === 'hr')>HR</option>
+                            <option value="user" @selected(old('audience') === 'user')>General Users (user / other roles)</option>
+                            <option value="specific" @selected(old('audience') === 'specific')>Specific user…</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4" id="noticeUserWrap" style="display: none;">
+                        <label class="form-label small text-muted mb-1" for="noticeUserId">User</label>
+                        <select class="form-select form-select-sm" name="user_id" id="noticeUserId">
+                            <option value="">— select user —</option>
+                            @foreach ($users as $u)
+                                <option value="{{ $u->id }}" @selected((string) old('user_id') === (string) $u->id)>{{ $u->username }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small text-muted mb-1 d-block">Tone (ticker chip color)</label>
+                        <div class="d-flex gap-1 flex-wrap">
+                            <input type="radio" class="btn-check" name="tone" id="toneInfo" value="info" @checked(old('tone', 'info') === 'info')>
+                            <label class="btn btn-sm btn-outline-info" for="toneInfo"><i class="fas fa-circle-info me-1"></i>Info</label>
+                            <input type="radio" class="btn-check" name="tone" id="toneSuccess" value="success" @checked(old('tone') === 'success')>
+                            <label class="btn btn-sm btn-outline-success" for="toneSuccess"><i class="fas fa-circle-check me-1"></i>Good</label>
+                            <input type="radio" class="btn-check" name="tone" id="toneWarning" value="warning" @checked(old('tone') === 'warning')>
+                            <label class="btn btn-sm btn-outline-warning" for="toneWarning"><i class="fas fa-triangle-exclamation me-1"></i>Alert</label>
+                            <input type="radio" class="btn-check" name="tone" id="toneDanger" value="danger" @checked(old('tone') === 'danger')>
+                            <label class="btn btn-sm btn-outline-danger" for="toneDanger"><i class="fas fa-triangle-exclamation me-1"></i>Urgent</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end mt-2">
+                    <button type="submit" class="btn text-white btn-sm" style="background: linear-gradient(135deg, #dc2626, #f43f5e);">
+                        <i class="fas fa-paper-plane me-1"></i> Send Notice
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+@push('head_meta')
+<style>
+    /* Broadcast-a-Notice card (scoped to #sendNoticeForm). */
+    #sendNoticeForm .rc-notice-icon {
+        width: 42px; height: 42px; border-radius: 10px;
+        display: flex; align-items: center; justify-content: center;
+        color: #fff; font-size: 1rem; flex-shrink: 0;
+        background: linear-gradient(135deg, #dc2626, #f43f5e);
+    }
+    #sendNoticeForm textarea { resize: vertical; min-height: 64px; }
+</style>
+@endpush
+@push('scripts')
+<script>
+    (() => {
+        const audience = document.getElementById('noticeAudience');
+        const userWrap = document.getElementById('noticeUserWrap');
+        const msg      = document.getElementById('noticeMessage');
+        const counter  = document.getElementById('noticeCharCount');
+
+        const toggleUser = () => {
+            userWrap.style.display = audience.value === 'specific' ? '' : 'none';
+        };
+        audience.addEventListener('change', toggleUser);
+        toggleUser();
+
+        const syncCount = () => {
+            counter.textContent = msg.value.length + ' / 300';
+        };
+        msg.addEventListener('input', syncCount);
+        syncCount();
+    })();
+</script>
+@endpush
+
     {{-- =================== STAT CARDS (5) =================== --}}
     <div class="row g-3 mb-3">
         <div class="col-sm-6 col-lg">

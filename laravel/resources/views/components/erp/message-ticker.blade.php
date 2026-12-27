@@ -1,21 +1,28 @@
 {{--
-  x-erp.message-ticker — Broadcast notice ticker (scrolling marquee).
+  x-erp.message-ticker — Notice ticker (scrolling marquee) driven by the
+  EXISTING notification system.
 
   PRODUCT CONTRACT (per request):
-    - Admin publishes a message → EVERY user sees it, on every page,
-      with NO button and NO click-to-open. Visibility IS the feature.
-    - Multiple messages scroll in ONE continuous seamless loop.
+    - NO button, NO click-to-open anywhere. Visibility IS the feature:
+      whenever the user has active (unread) notifications, they scroll
+      continuously in a red marquee bar parked directly under the sticky
+      top nav — on every page. The bell keeps doing exactly what it did
+      (unread badge, dropdown, inbox, SSE toasts); the ticker is the
+      always-visible mirror of the SAME data.
+    - Multiple notifications scroll in ONE continuous seamless loop.
     - Creative, modern marquee: animated red gradient bar, pulsing
-      NOTICE badge, per-type chips, edge-fade mask, pause-on-hover.
+      NOTICE badge, per-notification color dot + icon chip + age label,
+      edge-fade mask, pause-on-hover, reduced-motion safe.
 
-  Rendering: included directly below <x-erp.top-nav /> in BOTH layouts
-  (layouts/admin.blade.php + components/layouts/erp.blade.php). Renders
-  NOTHING when there are no visible messages (including no CSS).
-
-  Data: BroadcastMessage::tickerMessages() — 60s cached payload, filtered
-  here per current-branch session (branch_id NULL = global). In preview
-  mode (admin CRUD page) pass :preview-messages to render arbitrary items
-  inline without sticky positioning.
+  Data source: auth()->user()->unreadNotifications() — Laravel's standard
+  notifications table via the Notifiable trait (ERPNotification, database
+  channel). Filtered to ERPNotification::class so non-ERP rows (e.g.
+  password-reset) never surface. Unread only: when the user reads a
+  notification (bell/inbox), it leaves the ticker. Admins publish free-form
+  notices from the Notification Rules page ("Broadcast a Notice" card →
+  NotificationService::sendNotice), which lands here like any event
+  notification. Renders NOTHING when there is nothing unread (no bar, no
+  CSS) and fails safe to "no ticker" on any error — it runs on every page.
 
   Stacking: z-index 1049 — above page content + footer dropup (1046),
   below Bootstrap modals (1055), mobile sidebar drawer (1060),
@@ -28,25 +35,64 @@
   In investigation mode add another 36px for the banner band.
 --}}
 
-@props([
-    'previewMessages' => null,
-    'preview' => false,
-])
-
 @php
-    // Fail-safe: the ticker renders on EVERY page, so a missing table
-    // (code deployed before `php artisan migrate`) or a cache backend
-    // hiccup must degrade to "no ticker", never a 500.
+    // Fail-safe: the ticker renders on EVERY page, so any hiccup (table
+    // not yet migrated, cache/DB issue) must degrade to "no ticker",
+    // never a 500.
+    $rcItems = [];
     try {
-        if ($previewMessages !== null) {
-            $rcItems = $previewMessages;
-        } else {
-            $rcItems = collect(\App\Models\BroadcastMessage::tickerMessages())
-                ->filter(function ($m) {
-                    return empty($m['branch_id'])
-                        || (int) $m['branch_id'] === (int) session('branch_id');
+        if (auth()->check()) {
+            $rcDotMap = [
+                'success'   => '#34d399',
+                'info'      => '#38bdf8',
+                'warning'   => '#fbbf24',
+                'danger'    => '#f87171',
+                'primary'   => '#a5b4fc',
+                'secondary' => '#cbd5e1',
+            ];
+
+            // Compact age label for the chip (the ticker never shows a clock).
+            $rcAge = function ($rcCreated) {
+                if (!$rcCreated) {
+                    return 'NEW';
+                }
+                $rcMins = (int) abs($rcCreated->diffInMinutes(now()));
+                if ($rcMins < 1) {
+                    return 'JUST NOW';
+                }
+                if ($rcMins < 60) {
+                    return $rcMins . 'M AGO';
+                }
+                $rcHours = intdiv($rcMins, 60);
+                if ($rcHours < 24) {
+                    return $rcHours . 'H AGO';
+                }
+                $rcDays = intdiv($rcHours, 24);
+                if ($rcDays < 7) {
+                    return $rcDays . 'D AGO';
+                }
+                return $rcCreated->format('M j');
+            };
+
+            $rcItems = auth()->user()->unreadNotifications()
+                ->where('type', \App\Notifications\ERPNotification::class)
+                ->latest()
+                ->limit(8)
+                ->get()
+                ->map(function ($rcN) use ($rcDotMap, $rcAge) {
+                    $rcData   = $rcN->data ?? [];
+                    $rcTitle  = trim((string) ($rcData['title'] ?? 'Notification'));
+                    $rcBody   = trim((string) ($rcData['body'] ?? ''));
+                    $rcText   = $rcBody !== '' && $rcBody !== $rcTitle ? $rcTitle . ' — ' . $rcBody : $rcTitle;
+                    $rcColor  = $rcData['color'] ?? 'primary';
+
+                    return [
+                        'dot'   => $rcDotMap[$rcColor] ?? '#a5b4fc',
+                        'icon'  => $rcData['icon'] ?? 'fa-bell',
+                        'age'   => $rcAge($rcN->created_at),
+                        'text'  => \Illuminate\Support\Str::limit($rcText, 160),
+                    ];
                 })
-                ->values()
                 ->all();
         }
     } catch (\Throwable $rcE) {
@@ -55,10 +101,10 @@
 
     // Scroll duration grows with content length so long message sets
     // never feel rushed. 22s floor, 150s ceiling, ~0.15s per character
-    // (the +30 per item covers the chip + separator width).
+    // (the +40 per item covers the chip + separator width).
     $rcChars = 0;
     foreach ($rcItems as $rcM) {
-        $rcChars += mb_strlen($rcM['message']) + 30;
+        $rcChars += mb_strlen($rcM['text']) + 40;
     }
     $rcSecs = max(22, min(150, (int) round($rcChars * 0.15)));
 @endphp
@@ -85,20 +131,11 @@
     }
 
     /* Investigation mode pushes everything down another 36px. */
-    body:has(> .investigation-banner) .rc-msg-ticker:not(.rc-msg-ticker--inline) { top: 89px; }
+    body:has(> .investigation-banner) .rc-msg-ticker { top: 89px; }
     @media (min-width: 640px) {
-        body:has(> .investigation-banner) .rc-msg-ticker:not(.rc-msg-ticker--inline) { top: 91px; }
+        body:has(> .investigation-banner) .rc-msg-ticker { top: 91px; }
     }
     body:has(> .investigation-banner):has(> .rc-msg-ticker) #sidebar { top: 123px !important; height: calc(100vh - 123px) !important; }
-
-    /* ── Inline preview mode (admin page) — never sticky ── */
-    .rc-msg-ticker.rc-msg-ticker--inline {
-        position: relative !important;
-        top: 0 !important;
-        z-index: 1;
-        border-radius: 12px;
-        box-shadow: 0 6px 18px -8px rgba(127, 29, 29, 0.45);
-    }
 
     /* ── The bar itself — animated red gradient (the "notice" band) ── */
     .rc-msg-bar {
@@ -173,7 +210,7 @@
     }
     .rc-msg-half { display: flex; align-items: center; }
 
-    /* ── One message ── */
+    /* ── One notification ── */
     .rc-msg-item {
         display: inline-flex;
         align-items: center;
@@ -200,6 +237,11 @@
         height: 6px;
         border-radius: 50%;
         flex-shrink: 0;
+        animation: rcMsgBlink 1.6s ease-in-out infinite;
+    }
+    @keyframes rcMsgBlink {
+        0%, 100% { opacity: 1; }
+        50%      { opacity: 0.45; }
     }
     .rc-msg-text {
         color: #fff;
@@ -229,13 +271,14 @@
     @media (prefers-reduced-motion: reduce) {
         .rc-msg-track,
         .rc-msg-bar,
-        .rc-msg-badge-icon::after { animation: none !important; }
+        .rc-msg-badge-icon::after,
+        .rc-msg-dot { animation: none !important; }
         .rc-msg-viewport { overflow-x: auto; }
     }
 </style>
 
-<div class="rc-msg-ticker no-print{{ $preview ? ' rc-msg-ticker--inline' : '' }}"
-     role="region" aria-label="Notice ticker">
+<div class="rc-msg-ticker no-print"
+     role="region" aria-label="Notice ticker — your unread notifications">
     <div class="rc-msg-bar">
         <span class="rc-msg-badge">
             <span class="rc-msg-badge-icon"><i class="fas fa-bullhorn"></i></span>
@@ -247,13 +290,13 @@
                 {{-- Half 1 — visible content --}}
                 <div class="rc-msg-half">
                     @foreach ($rcItems as $rcM)
-                        <span class="rc-msg-item{{ !empty($rcM['draft']) ? ' rc-msg-draft' : '' }}">
+                        <span class="rc-msg-item">
                             <span class="rc-msg-chip">
-                                <span class="rc-msg-dot" style="background: {{ \App\Models\BroadcastMessage::typeDot($rcM['type']) }}; box-shadow: 0 0 6px {{ \App\Models\BroadcastMessage::typeDot($rcM['type']) }};"></span>
-                                <i class="fas {{ \App\Models\BroadcastMessage::typeIcon($rcM['type']) }}"></i>
-                                <span class="rc-msg-chip-label">{{ \App\Models\BroadcastMessage::typeLabel($rcM['type']) }}</span>
+                                <span class="rc-msg-dot" style="background: {{ $rcM['dot'] }}; box-shadow: 0 0 6px {{ $rcM['dot'] }};"></span>
+                                <i class="fas {{ $rcM['icon'] }}"></i>
+                                <span class="rc-msg-chip-label">{{ $rcM['age'] }}</span>
                             </span>
-                            <span class="rc-msg-text">{{ $rcM['message'] }}</span>
+                            <span class="rc-msg-text" title="{{ $rcM['text'] }}">{{ $rcM['text'] }}</span>
                             <i class="fas fa-circle rc-msg-sep"></i>
                         </span>
                     @endforeach
@@ -261,13 +304,13 @@
                 {{-- Half 2 — exact duplicate for the seamless -50% loop (hidden from AT) --}}
                 <div class="rc-msg-half" aria-hidden="true">
                     @foreach ($rcItems as $rcM)
-                        <span class="rc-msg-item{{ !empty($rcM['draft']) ? ' rc-msg-draft' : '' }}">
+                        <span class="rc-msg-item">
                             <span class="rc-msg-chip">
-                                <span class="rc-msg-dot" style="background: {{ \App\Models\BroadcastMessage::typeDot($rcM['type']) }}; box-shadow: 0 0 6px {{ \App\Models\BroadcastMessage::typeDot($rcM['type']) }};"></span>
-                                <i class="fas {{ \App\Models\BroadcastMessage::typeIcon($rcM['type']) }}"></i>
-                                <span class="rc-msg-chip-label">{{ \App\Models\BroadcastMessage::typeLabel($rcM['type']) }}</span>
+                                <span class="rc-msg-dot" style="background: {{ $rcM['dot'] }}; box-shadow: 0 0 6px {{ $rcM['dot'] }};"></span>
+                                <i class="fas {{ $rcM['icon'] }}"></i>
+                                <span class="rc-msg-chip-label">{{ $rcM['age'] }}</span>
                             </span>
-                            <span class="rc-msg-text">{{ $rcM['message'] }}</span>
+                            <span class="rc-msg-text" title="{{ $rcM['text'] }}">{{ $rcM['text'] }}</span>
                             <i class="fas fa-circle rc-msg-sep"></i>
                         </span>
                     @endforeach
