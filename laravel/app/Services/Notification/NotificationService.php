@@ -293,7 +293,15 @@ class NotificationService
 
         $sentCount = 0;
         foreach ($recipients as $user) {
-            $user->notify(new ERPNotification(
+            // notifyNow() — NOT notify(): ERPNotification implements
+            // ShouldQueue and production runs QUEUE_CONNECTION=redis.
+            // notify() would push a job to Redis and, while the Supervisor
+            // queue worker is down, the notification row would NEVER be
+            // written to the notifications table — bell and ticker would
+            // both silently show nothing. An admin notice is a ≤300-char
+            // row for a bounded set of users: write it synchronously so
+            // "Send Notice" is deterministic (click → row → ticker).
+            $user->notifyNow(new ERPNotification(
                 title: 'Admin Notice',
                 body: $body,
                 event: 'manual_notice',

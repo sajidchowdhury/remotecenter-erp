@@ -16,13 +16,14 @@
 
   Data source: auth()->user()->unreadNotifications() — Laravel's standard
   notifications table via the Notifiable trait (ERPNotification, database
-  channel). Filtered to ERPNotification::class so non-ERP rows (e.g.
-  password-reset) never surface. Unread only: when the user reads a
-  notification (bell/inbox), it leaves the ticker. Admins publish free-form
-  notices from the Notification Rules page ("Broadcast a Notice" card →
-  NotificationService::sendNotice), which lands here like any event
-  notification. Renders NOTHING when there is nothing unread (no bar, no
-  CSS) and fails safe to "no ticker" on any error — it runs on every page.
+  channel). Any unread row whose payload has a title renders (same set the
+  bell dropdown shows). Unread only: when the user reads a notification
+  (bell/inbox), it leaves the ticker. Admins publish free-form notices from
+  the Notification Rules page ("Broadcast a Notice" card →
+  NotificationService::sendNotice, delivered synchronously via notifyNow()
+  so it never depends on the queue worker). Renders NOTHING when there is
+  nothing unread (no bar, no CSS) and fails safe to "no ticker" on any
+  error — it runs on every page.
 
   Stacking: z-index 1049 — above page content + footer dropup (1046),
   below Bootstrap modals (1055), mobile sidebar drawer (1060),
@@ -74,8 +75,11 @@
                 return $rcCreated->format('M j');
             };
 
+            // Unread notifications that carry a renderable payload (data->title),
+            // matching what the bell dropdown shows — no exact class-name filter,
+            // so any ERP notification renders regardless of how `type` was stored.
             $rcItems = auth()->user()->unreadNotifications()
-                ->where('type', \App\Notifications\ERPNotification::class)
+                ->whereNotNull('data->title')
                 ->latest()
                 ->limit(8)
                 ->get()
