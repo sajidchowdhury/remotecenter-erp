@@ -239,6 +239,9 @@ Route::middleware('auth')->group(function () {
         Route::get('print', [EmployeeController::class, 'print'])->name('print')->middleware('role:admin,manager,hr');
         Route::get('audit', [EmployeeController::class, 'audit'])->name('audit')->middleware('role:admin');
         Route::get('{employee}/account', [EmployeeController::class, 'account'])->name('account')->where(['employee' => '[0-9]+'])->middleware('role:admin,manager,hr');
+        // ID card attachment (private disk) — streamed, never public like photos.
+        // Same RBAC as the account view: admin/manager/hr.
+        Route::get('{employee}/id-card', [EmployeeController::class, 'viewIdCard'])->name('id-card.view')->where(['employee' => '[0-9]+'])->middleware('role:admin,manager,hr');
         Route::post('{employee}/restore', [EmployeeController::class, 'restore'])->name('restore')->where(['employee' => '[0-9]+'])->middleware('role:admin');
         Route::post('{employee}/toggle', [EmployeeController::class, 'toggle'])->name('toggle')->where(['employee' => '[0-9]+'])->middleware('role:admin');
     });

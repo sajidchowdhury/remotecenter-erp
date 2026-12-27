@@ -16,6 +16,9 @@ use Illuminate\Support\Facades\Storage;
  * Reproduces the legacy /employee/* UI in Blade on top of the Laravel 11
  * scaffold. Inherits full CRUD from BaseMasterDataController and adds:
  *  - photo upload (random filename, public/employees disk)
+ *  - ID card attachment (random filename, PRIVATE local disk under
+ *    employees/id-cards/, streamed via the role-gated viewIdCard()
+ *    route — never public, unlike photos)
  *  - auto employee_code generation (EMP-NNNNNN) when not supplied via the
  *    centralized CodeGenerator service (Phase 17 refactor — the
  *    per-controller generateEmployeeCode() method was removed)
@@ -111,12 +114,17 @@ class EmployeeController extends BaseMasterDataController
             'address'       => ['nullable', 'string'],
             'designation'   => ['nullable', 'string', 'max:100'],
             'department'    => ['nullable', 'string', 'max:100'],
+            'joining_department' => ['nullable', 'string', 'max:100'],
             'salary'        => ['nullable', 'numeric', 'min:0'],
             'bank_account'  => ['nullable', 'string', 'max:50'],
+            'referrer'      => ['nullable', 'string', 'max:100'],
             'blood_group'   => ['nullable', 'string', 'max:10'],
             'joining_date'  => ['nullable', 'date'],
             'is_active'     => ['boolean'],
             'photo'         => ['nullable', 'image', 'mimes:jpeg,png,webp,gif', 'max:2048'],
+            // ID card — PRIVATE disk attachment (NID/passport scan). Images or
+            // PDF, max 4MB. Streamed only through viewIdCard() (admin/manager/hr).
+            'id_card'       => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
         ];
     }
 
@@ -171,6 +179,11 @@ class EmployeeController extends BaseMasterDataController
         // Photo upload — random filename, public/employees disk.
         if ($request->hasFile('photo') && $request->file('photo')->isValid()) {
             $validated['photo'] = $this->storePhoto($request->file('photo'));
+        }
+
+        // ID card upload — PRIVATE disk (see storeIdCard()).
+        if ($request->hasFile('id_card') && $request->file('id_card')->isValid()) {
+            $validated['id_card_path'] = $this->storeIdCard($request->file('id_card'));
         }
 
         // Phase 12: only set is_active when the request explicitly provides it.
@@ -230,6 +243,20 @@ class EmployeeController extends BaseMasterDataController
                 Storage::disk('public')->delete($item->photo);
             }
             $validated['photo'] = $this->storePhoto($request->file('photo'));
+        }
+
+        // Honor "remove current ID card" checkbox (private disk file).
+        if ($request->boolean('remove_id_card') && $item->id_card_path) {
+            $this->deleteIdCard($item->id_card_path);
+            $validated['id_card_path'] = null;
+        }
+
+        // New ID card upload — delete old private file if being replaced.
+        if ($request->hasFile('id_card') && $request->file('id_card')->isValid()) {
+            if ($item->id_card_path) {
+                $this->deleteIdCard($item->id_card_path);
+            }
+            $validated['id_card_path'] = $this->storeIdCard($request->file('id_card'));
         }
 
         // Phase 12: only flip is_active when explicitly provided.
@@ -309,6 +336,57 @@ class EmployeeController extends BaseMasterDataController
         $filename = $ext !== '' ? "{$name}.{$ext}" : $name;
 
         return $file->storeAs('employees', $filename, 'public');
+    }
+
+    // ===================== ID CARD (private attachment) =====================
+
+    /**
+     * Store an uploaded ID card on the PRIVATE `local` disk under
+     * employees/id-cards/ (Phase 20). Sensitive PII — unlike photos it is
+     * never publicly reachable; access goes exclusively through the
+     * role-gated viewIdCard() route (admin/manager/hr, same RBAC as the
+     * account view), following the damage-evidence attachment policy.
+     * Returns the relative path (e.g. "employees/id-cards/1a2b3c….pdf").
+     */
+    protected function storeIdCard(\Illuminate\Http\UploadedFile $file): string
+    {
+        $ext  = strtolower($file->getClientOriginalExtension() ?: 'bin');
+        $name = bin2hex(random_bytes(8)) . '.' . $ext;
+
+        return $file->storeAs('employees/id-cards', $name, 'local');
+    }
+
+    /**
+     * Delete an ID card file from the private disk (silently skips missing
+     * files — the DB row is the source of truth, mirroring the damage
+     * attachment cleanup behavior).
+     */
+    protected function deleteIdCard(?string $path): void
+    {
+        if ($path && Storage::disk('local')->exists($path)) {
+            Storage::disk('local')->delete($path);
+        }
+    }
+
+    /**
+     * Stream an employee's ID card from the private disk.
+     * RBAC: route middleware restricts to admin/manager/hr (same as the
+     * account view). Files are stored with random hex names; the download
+     * name is rebuilt from the employee code so the browser shows
+     * something meaningful (e.g. "EMP-000123_id_card.jpg").
+     */
+    public function viewIdCard(int $id)
+    {
+        $item = Employee::withTrashed()->findOrFail($id);
+
+        if (!$item->id_card_path || !Storage::disk('local')->exists($item->id_card_path)) {
+            return back()->with('error', 'No ID card on file for this employee.');
+        }
+
+        $ext          = strtolower(pathinfo($item->id_card_path, PATHINFO_EXTENSION));
+        $downloadName = $item->employee_code . '_id_card.' . $ext;
+
+        return Storage::disk('local')->download($item->id_card_path, $downloadName);
     }
 
     /**

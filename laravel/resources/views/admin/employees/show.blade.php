@@ -87,6 +87,11 @@
                     </div>
                 </div>
                 <ul class="list-group list-group-flush">
+                    <li class="list-group-item py-1">
+                        <span class="text-uppercase small text-muted fw-semibold" style="font-size:.68rem;letter-spacing:.05em;">
+                            <i class="fas fa-address-book me-1"></i>Contact
+                        </span>
+                    </li>
                     <li class="list-group-item d-flex justify-content-between align-items-center">
                         <span class="text-muted"><i class="fas fa-phone me-2"></i> Phone</span>
                         <strong>{{ $item->phone ?: '—' }}</strong>
@@ -95,6 +100,11 @@
                         <span class="text-muted"><i class="fas fa-envelope me-2"></i> Email</span>
                         <strong class="text-truncate" style="max-width:180px;">{{ $item->email ?: '—' }}</strong>
                     </li>
+                    <li class="list-group-item py-1">
+                        <span class="text-uppercase small text-muted fw-semibold" style="font-size:.68rem;letter-spacing:.05em;">
+                            <i class="fas fa-briefcase me-1"></i>Employment &amp; joining
+                        </span>
+                    </li>
                     <li class="list-group-item d-flex justify-content-between align-items-center">
                         <span class="text-muted"><i class="fas fa-wallet me-2"></i> Salary</span>
                         <strong>৳ {{ number_format((float) ($item->salary ?? 0), 2) }}</strong>
@@ -102,6 +112,35 @@
                     <li class="list-group-item d-flex justify-content-between align-items-center">
                         <span class="text-muted"><i class="fas fa-calendar-day me-2"></i> Joining date</span>
                         <strong>{{ optional($item->joining_date)?->format('M j, Y') ?? '—' }}</strong>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span class="text-muted"><i class="fas fa-clock-rotate-left me-2"></i> Joining dept</span>
+                        <strong>{{ $item->joining_department ?: '—' }}</strong>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span class="text-muted"><i class="fas fa-sitemap me-2"></i> Present dept</span>
+                        <strong>{{ $item->department ?: '—' }}</strong>
+                    </li>
+                    <li class="list-group-item py-1">
+                        <span class="text-uppercase small text-muted fw-semibold" style="font-size:.68rem;letter-spacing:.05em;">
+                            <i class="fas fa-people-roof me-1"></i>Family, bank &amp; reference
+                        </span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span class="text-muted"><i class="fas fa-user me-2"></i> Father's name</span>
+                        <strong class="text-truncate" style="max-width:170px;">{{ $item->father_name ?: '—' }}</strong>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span class="text-muted"><i class="fas fa-user me-2"></i> Mother's name</span>
+                        <strong class="text-truncate" style="max-width:170px;">{{ $item->mother_name ?: '—' }}</strong>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span class="text-muted"><i class="fas fa-building-columns me-2"></i> Bank account</span>
+                        <strong class="text-truncate" style="max-width:170px;">{{ $item->bank_account ?: '—' }}</strong>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span class="text-muted"><i class="fas fa-handshake-angle me-2"></i> Referrer</span>
+                        <strong class="text-truncate" style="max-width:170px;">{{ $item->referrer ?: '—' }}</strong>
                     </li>
                     <li class="list-group-item d-flex justify-content-between align-items-center">
                         <span class="text-muted"><i class="fas fa-circle-question me-2"></i> Status</span>
@@ -120,6 +159,25 @@
                     <div class="small">{{ $item->address }}</div>
                 </div>
                 @endif
+                {{-- Documents — ID card lives on the PRIVATE disk and is
+                     streamed through the role-gated id-card.view route
+                     (this page itself is admin/manager/hr only). --}}
+                <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+                    <span class="text-muted small">
+                        <i class="fas fa-paperclip me-1"></i> ID card attachment
+                        <span class="badge rounded-pill bg-secondary-subtle text-secondary ms-1" style="font-size:.62rem;">
+                            <i class="fas fa-lock me-1"></i>Private
+                        </span>
+                    </span>
+                    @if ($item->id_card_path)
+                        <a href="{{ route($routePrefix . '.id-card.view', $item) }}" target="_blank" rel="noopener"
+                           class="btn btn-sm btn-outline-primary">
+                            <i class="fas fa-eye me-1"></i> View file
+                        </a>
+                    @else
+                        <span class="text-muted small">Not uploaded</span>
+                    @endif
+                </div>
             </div>
         </div>
 
