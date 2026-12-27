@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\LedgerController;
 use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\WarehouseController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\RoleMenuDefaultController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SalesFunnelController;
 use App\Http\Controllers\Admin\CustomerPerformanceController;
@@ -359,6 +360,14 @@ Route::middleware('auth')->group(function () {
         Route::get('{user}/menu-permissions', [UserController::class, 'menuPermissions'])->name('menu-permissions')->where(['user' => '[0-9]+'])->middleware('role:admin');
         Route::post('{user}/menu-permissions', [UserController::class, 'updateMenuPermissions'])->name('menu-permissions.update')->where(['user' => '[0-9]+'])->middleware('role:admin');
     });
+
+    // --- Role Menu Defaults (Phase 20): one-time default sidebar menu set
+    // per role. Admin configures a role ONCE; every user of that role sees
+    // the menus automatically (union with per-user extras). Admin-only. ---
+    Route::get('admin/role-menu-defaults', [RoleMenuDefaultController::class, 'index'])
+        ->name('admin.role-menu-defaults.index')->middleware('role:admin');
+    Route::post('admin/role-menu-defaults', [RoleMenuDefaultController::class, 'update'])
+        ->name('admin.role-menu-defaults.update')->middleware('role:admin');
     // Read access (index, show): admin, manager
     Route::resource('admin/users', UserController::class)
         ->only(['index', 'show'])->where(['user' => '[0-9]+'])

@@ -434,8 +434,12 @@ class UserController extends BaseMasterDataController
         $roleMenuAccess = config('role-menu-access', []);
         $userRole = $user->employee?->role ?? 'user';
 
+        // Phase 20: role defaults — shown on the tree as locked, pre-checked
+        // rows (they come from the role-level setup, not this user's rows).
+        $roleDefaultIds = $menuService->roleDefaultMenuIds($userRole);
+
         // Build the hierarchical menu tree with permission data + role compatibility
-        $menuTree = $this->buildMenuTreeWithPermissions($allMenus, $userPermissions, $roleMenuAccess, $userRole);
+        $menuTree = $this->buildMenuTreeWithPermissions($allMenus, $userPermissions, $roleMenuAccess, $userRole, $roleDefaultIds);
 
         return view("{$this->viewDir}.menu-permissions", [
             'title'       => "{$user->username} — menu permissions",
@@ -445,6 +449,8 @@ class UserController extends BaseMasterDataController
             'label'       => $this->label,
             'userRole'    => $userRole,
             'roleMenuAccess' => $roleMenuAccess,
+            'roleDefaultIds' => $roleDefaultIds,
+            'roleDefaultUrl' => route('admin.role-menu-defaults.index', ['role' => $userRole]),
         ]);
     }
 
@@ -553,16 +559,27 @@ class UserController extends BaseMasterDataController
 
     /**
      * Build a hierarchical menu tree with permission data attached.
+     *
+     * Phase 20: $roleDefaultIds marks menus granted via the role-level
+     * defaults (locked rows in the UI). Sub-menus are sorted alphabetically
+     * A→Z (natural, case-insensitive); top level keeps menus.sort_order.
      */
-    private function buildMenuTreeWithPermissions($allMenus, $userPermissions, $roleMenuAccess = [], $userRole = 'user'): array
+    private function buildMenuTreeWithPermissions($allMenus, $userPermissions, $roleMenuAccess = [], $userRole = 'user', array $roleDefaultIds = []): array
     {
         $byParent = [];
         foreach ($allMenus as $menu) {
-            $parentId = $menu->parent_id ?? 0;
-            $byParent[$parentId][] = $menu;
+            $byParent[$menu->parent_id ?? 0][] = $menu;
         }
 
-        $buildLevel = function ($parentId) use (&$buildLevel, $byParent, $userPermissions, $roleMenuAccess, $userRole) {
+        // Alphabetical A→Z for every sub-level (matches the sidebar).
+        foreach ($byParent as $pid => $group) {
+            if ($pid != 0 && count($group) > 1) {
+                usort($group, fn ($a, $b) => strnatcasecmp($a->menu_label ?? '', $b->menu_label ?? ''));
+                $byParent[$pid] = $group;
+            }
+        }
+
+        $buildLevel = function ($parentId) use (&$buildLevel, $byParent, $userPermissions, $roleMenuAccess, $userRole, $roleDefaultIds) {
             $items = [];
             foreach (($byParent[$parentId] ?? []) as $menu) {
                 $perm = $userPermissions[$menu->id] ?? null;
@@ -585,6 +602,7 @@ class UserController extends BaseMasterDataController
                     'is_active'       => $menu->is_active,
                     'can_view'        => $perm ? $perm->can_view : false,
                     'can_edit'        => $perm ? $perm->can_edit : false,
+                    'is_role_default' => in_array($menu->id, $roleDefaultIds, true),
                     'role_compatible' => $roleCompatible,
                     'allowed_roles'   => $allowedRoles,
                     'children'        => $buildLevel($menu->id),

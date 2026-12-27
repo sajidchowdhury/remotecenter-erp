@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Helpers\ReportsCatalog;
 use App\Models\Menu;
+use App\Models\RoleMenuPermission;
 use App\Models\User;
 use App\Models\UserMenuPermission;
 use Illuminate\Support\Facades\Cache;
@@ -15,11 +16,20 @@ use Illuminate\Support\Facades\Cache;
  *
  * Builds a hierarchical menu tree filtered by:
  *   - Menu is active
- *   - User has can_view=1 permission for the menu
+ *   - User has can_view=1 permission for the menu (user_menu_permissions)
+ *     OR their EMPLOYEE ROLE has a default can_view=1 for the menu
+ *     (role_menu_permissions — Phase 20: admin configures a default menu
+ *     set per role ONCE; every user of that role sees it automatically,
+ *     union with their own extra grants)
  *   - Admin/superadmin bypass: see all active menus (no permission check)
  *
+ * Sub-menu ordering: children + grandchildren are sorted alphabetically
+ * (A→Z, natural, case-insensitive) so large menus stay easy to scan;
+ * top-level order remains driven by menus.sort_order.
+ *
  * Cache: per-user menu tree is cached for 5 minutes (invalidated on
- * permission change or menu update).
+ * permission change or menu update; role-default changes invalidate every
+ * user of that role — see invalidateRoleMenuCaches()).
  */
 class MenuService
 {
@@ -222,6 +232,41 @@ class MenuService
     }
 
     /**
+     * Effective menu visibility set for a user — the UNION of:
+     *   1. Their own user_menu_permissions rows (can_view=1)
+     *   2. Their role's default menus (role_menu_permissions, can_view=1)
+     *
+     * Phase 20: role defaults are configured once by the admin and apply to
+     * EVERY user of that role; per-user rows can only ADD more menus.
+     */
+    public function effectiveMenuIds(User $user): array
+    {
+        $own = UserMenuPermission::where('user_id', $user->id)
+            ->where('can_view', true)
+            ->pluck('menu_id');
+
+        $roleDefaults = collect($this->roleDefaultMenuIds($user->getRole()));
+
+        return $own->merge($roleDefaults)->unique()->values()->all();
+    }
+
+    /**
+     * Menu IDs a role sees BY DEFAULT (can_view=1 in role_menu_permissions).
+     * Empty for admin/superadmin — they bypass menu permissions entirely.
+     */
+    public function roleDefaultMenuIds(string $role): array
+    {
+        if (in_array($role, ['superadmin', 'admin'], true)) {
+            return [];
+        }
+
+        return RoleMenuPermission::where('role', $role)
+            ->where('can_view', true)
+            ->pluck('menu_id')
+            ->all();
+    }
+
+    /**
      * Build the menu tree from DB, filtered by user permissions.
      */
     private function buildMenuTree(User $user): array
@@ -233,11 +278,8 @@ class MenuService
 
         // Admin/superadmin: see all active menus (no permission filter).
         if (!$isAdmin) {
-            // Non-admin: only menus where user has can_view=1.
-            $permittedMenuIds = UserMenuPermission::where('user_id', $user->id)
-                ->where('can_view', true)
-                ->pluck('menu_id')
-                ->toArray();
+            // Non-admin: role defaults ∪ user-specific can_view=1 grants.
+            $permittedMenuIds = $this->effectiveMenuIds($user);
 
             if (empty($permittedMenuIds)) {
                 return []; // No permissions at all — empty menu.
@@ -265,6 +307,17 @@ class MenuService
         foreach ($menus as $menu) {
             $parentId = $menu->parent_id ?? 0;
             $byParent[$parentId][] = $menu;
+        }
+
+        // Phase 20: sub-menus (everything under a top-level menu) are sorted
+        // alphabetically A→Z (natural, case-insensitive) so the many menu
+        // entries stay easy to find. Top-level order stays driven by
+        // menus.sort_order (Dashboard first, then Sales, Purchase, ...).
+        foreach ($byParent as $pid => $group) {
+            if ($pid != 0 && count($group) > 1) {
+                usort($group, fn ($a, $b) => strnatcasecmp($a->menu_label ?? '', $b->menu_label ?? ''));
+                $byParent[$pid] = $group;
+            }
         }
 
         // Build top-level → children → grandchildren.
@@ -382,6 +435,9 @@ class MenuService
             'compliance'             => 'admin.compliance.index',
             'shadowmode'             => 'admin.shadow-mode.index',
             'branchdemandshadow'     => 'admin.branch-demand-shadow.index',
+            // Phase 20: Role menu defaults setup (admin-only, invisible to
+            // non-admins since no role/user can be granted it).
+            'rolemenudefault'        => 'admin.role-menu-defaults.index',
         ];
 
         $routeName = $routeMap[$controller] ?? null;
@@ -527,17 +583,34 @@ class MenuService
         $controller = strtolower($controller);
         $action = strtolower($action);
 
-        return UserMenuPermission::where('user_id', $user->id)
+        $menuMatches = function ($q) use ($controller, $action) {
+            $q->where('is_active', true);
+            if ($controller) {
+                $q->whereRaw('LOWER(controller) = ?', [$controller]);
+            }
+            if ($action) {
+                $q->whereRaw('LOWER(action) = ?', [$action]);
+            }
+        };
+
+        // Phase 20: the user's own grants OR their role's default grants.
+        $hasOwn = UserMenuPermission::where('user_id', $user->id)
             ->where('can_view', true)
-            ->whereHas('menu', function ($q) use ($controller, $action) {
-                $q->where('is_active', true);
-                if ($controller) {
-                    $q->whereRaw('LOWER(controller) = ?', [$controller]);
-                }
-                if ($action) {
-                    $q->whereRaw('LOWER(action) = ?', [$action]);
-                }
-            })
+            ->whereHas('menu', $menuMatches)
+            ->exists();
+
+        if ($hasOwn) {
+            return true;
+        }
+
+        $role = $user->getRole();
+        if (in_array($role, ['superadmin', 'admin'], true)) {
+            return false; // unreachable — isAdmin() bypassed above
+        }
+
+        return RoleMenuPermission::where('role', $role)
+            ->where('can_view', true)
+            ->whereHas('menu', $menuMatches)
             ->exists();
     }
 
@@ -598,5 +671,50 @@ class MenuService
         );
 
         $this->invalidateUserMenuCache($userId);
+    }
+
+    // ===================== ROLE DEFAULTS (Phase 20) =====================
+
+    /**
+     * Get a role's default menu permissions (for the role defaults page).
+     *
+     * @param string $role employee role, e.g. warehouse_manager
+     * @return \Illuminate\Support\Collection keyed by menu_id
+     */
+    public function getRolePermissions(string $role)
+    {
+        return RoleMenuPermission::where('role', $role)->get()->keyBy('menu_id');
+    }
+
+    /**
+     * Set a role's default menu permission (create or update).
+     * NOTE: does not invalidate caches itself — the controller batches
+     * invalidation once after the whole save via invalidateRoleMenuCaches().
+     *
+     * @param string $role
+     * @param int $menuId
+     * @param bool $canView
+     * @param bool $canEdit
+     */
+    public function setRolePermission(string $role, int $menuId, bool $canView, bool $canEdit): void
+    {
+        RoleMenuPermission::updateOrCreate(
+            ['role' => $role, 'menu_id' => $menuId],
+            ['can_view' => $canView, 'can_edit' => $canEdit]
+        );
+    }
+
+    /**
+     * Invalidate the menu cache of every user whose employee.role matches.
+     * Called after role defaults change — all users of the role immediately
+     * see the new default set ("one time setup, everyone has it at once").
+     *
+     * @param string $role
+     */
+    public function invalidateRoleMenuCaches(string $role): void
+    {
+        User::whereHas('employee', fn ($q) => $q->where('role', $role))
+            ->pluck('id')
+            ->each(fn ($id) => $this->invalidateUserMenuCache((int) $id));
     }
 }

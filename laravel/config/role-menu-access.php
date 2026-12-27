@@ -109,6 +109,8 @@ return [
     'archive'           => ['admin'],
     'shadowmode'        => ['superadmin', 'admin'],
     'branchdemandshadow' => ['superadmin', 'admin'],
+    // Phase 20: one-time default-menu setup per role — admin-only setup UI.
+    'rolemenudefault'   => ['admin'],
 
     /*
     |--------------------------------------------------------------------------

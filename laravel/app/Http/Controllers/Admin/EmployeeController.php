@@ -287,6 +287,12 @@ class EmployeeController extends BaseMasterDataController
                 CredentialVersion::bump($item->user->id);
             }
 
+            // Phase 20: a role change swaps the user's role-default menus —
+            // refresh their cached sidebar tree immediately.
+            if ($roleChanged && $item->user) {
+                app(\App\Services\MenuService::class)->invalidateUserMenuCache($item->user->id);
+            }
+
             return redirect()->route("{$this->routePrefix}.show", $item)
                 ->with('success', "{$this->label} updated successfully.");
         } catch (\Throwable $e) {

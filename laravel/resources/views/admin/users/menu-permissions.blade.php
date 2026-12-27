@@ -72,6 +72,15 @@
                 are restricted by route middleware. Even if granted here, the user will get <strong>403 Forbidden</strong> when clicking them.
                 The system will <strong>block</strong> saving incompatible permissions.
             </p>
+            @if(!empty($roleDefaultIds))
+            <p class="text-muted small mb-0 mt-1">
+                <i class="fas fa-star me-1 text-info"></i>
+                Menus marked <span class="badge bg-info-subtle text-info border border-info-subtle" style="font-size:0.7em"><i class="fas fa-star me-1"></i>Role default</span>
+                come from the <strong>{{ ucfirst($userRole ?? '') }}</strong> role's default set — they are always visible to this user
+                (locked here). Change them on the
+                <a href="{{ $roleDefaultUrl ?? '#' }}">Role Menu Defaults</a> page; grant <em>extra</em> menus below.
+            </p>
+            @endif
             @endif
         </div>
     </div>
@@ -116,6 +125,11 @@
                                 @if(!$parent['is_active'])
                                     <span class="badge bg-secondary-subtle text-secondary ms-1">inactive</span>
                                 @endif
+                                @if(!empty($parent['is_role_default']))
+                                    <a href="{{ $roleDefaultUrl ?? '#' }}" class="badge bg-info-subtle text-info border border-info-subtle ms-1" style="font-size:0.7em" title="Default for the {{ ucfirst($userRole ?? '') }} role — change it on the Role Menu Defaults page">
+                                        <i class="fas fa-star me-1"></i>Role default
+                                    </a>
+                                @endif
                                 @if(isset($parent['role_compatible']) && !$parent['role_compatible'])
                                     <span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1 role-badge" style="font-size:0.7em" title="This menu requires: {{ implode(', ', array_map('ucfirst', $parent['allowed_roles'] ?? [])) }}">
                                         <i class="fas fa-lock me-1"></i>Not for {{ ucfirst($userRole ?? 'user') }}
@@ -129,7 +143,8 @@
                                        name="permissions[{{ $parent['id'] }}][can_view]" value="1"
                                        data-menu-id="{{ $parent['id'] }}"
                                        {{ isset($parent['role_compatible']) && !$parent['role_compatible'] ? 'data-incompatible="true"' : '' }}
-                                       {{ $parent['can_view'] ? 'checked' : '' }}>
+                                       @if(!empty($parent['is_role_default'])) disabled title="Default for the {{ ucfirst($userRole ?? '') }} role — manage it on the Role Menu Defaults page" @endif
+                                       {{ ($parent['can_view'] || !empty($parent['is_role_default'])) ? 'checked' : '' }}>
                             </div>
                             <div class="col-2 text-center">
                                 <input type="hidden" name="permissions[{{ $parent['id'] }}][can_edit]" value="0">
@@ -151,6 +166,11 @@
                                 @if(!$child['is_active'])
                                     <span class="badge bg-secondary-subtle text-secondary ms-1">inactive</span>
                                 @endif
+                                @if(!empty($child['is_role_default']))
+                                    <a href="{{ $roleDefaultUrl ?? '#' }}" class="badge bg-info-subtle text-info border border-info-subtle ms-1" style="font-size:0.7em" title="Default for the {{ ucfirst($userRole ?? '') }} role — change it on the Role Menu Defaults page">
+                                        <i class="fas fa-star me-1"></i>Role default
+                                    </a>
+                                @endif
                                 @if(isset($child['role_compatible']) && !$child['role_compatible'])
                                     <span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1 role-badge" style="font-size:0.7em" title="This menu requires: {{ implode(', ', array_map('ucfirst', $child['allowed_roles'] ?? [])) }}">
                                         <i class="fas fa-lock me-1"></i>Not for {{ ucfirst($userRole ?? 'user') }}
@@ -164,7 +184,8 @@
                                        name="permissions[{{ $child['id'] }}][can_view]" value="1"
                                        data-parent-id="{{ $parent['id'] }}"
                                        {{ isset($child['role_compatible']) && !$child['role_compatible'] ? 'data-incompatible="true"' : '' }}
-                                       {{ $child['can_view'] ? 'checked' : '' }}>
+                                       @if(!empty($child['is_role_default'])) disabled title="Default for the {{ ucfirst($userRole ?? '') }} role — manage it on the Role Menu Defaults page" @endif
+                                       {{ ($child['can_view'] || !empty($child['is_role_default'])) ? 'checked' : '' }}>
                             </div>
                             <div class="col-2 text-center">
                                 <input type="hidden" name="permissions[{{ $child['id'] }}][can_edit]" value="0">
@@ -183,6 +204,11 @@
                             <div class="col-5">
                                 <i class="{{ $grandchild['icon'] ?? 'fas fa-circle' }} me-2 text-muted small"></i>
                                 <span class="small">{{ $grandchild['menu_label'] }}</span>
+                                @if(!empty($grandchild['is_role_default']))
+                                    <a href="{{ $roleDefaultUrl ?? '#' }}" class="badge bg-info-subtle text-info border border-info-subtle ms-1" style="font-size:0.65em" title="Default for the {{ ucfirst($userRole ?? '') }} role — change it on the Role Menu Defaults page">
+                                        <i class="fas fa-star me-1"></i>Role default
+                                    </a>
+                                @endif
                                 @if(isset($grandchild['role_compatible']) && !$grandchild['role_compatible'])
                                     <span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1 role-badge" style="font-size:0.65em">
                                         <i class="fas fa-lock me-1"></i>Restricted
@@ -195,7 +221,8 @@
                                 <input class="form-check-input perm-view {{ isset($grandchild['role_compatible']) && !$grandchild['role_compatible'] ? 'role-incompatible' : 'role-compatible' }}" type="checkbox"
                                        name="permissions[{{ $grandchild['id'] }}][can_view]" value="1"
                                        {{ isset($grandchild['role_compatible']) && !$grandchild['role_compatible'] ? 'data-incompatible="true"' : '' }}
-                                       {{ $grandchild['can_view'] ? 'checked' : '' }}>
+                                       @if(!empty($grandchild['is_role_default'])) disabled title="Default for the {{ ucfirst($userRole ?? '') }} role — manage it on the Role Menu Defaults page" @endif
+                                       {{ ($grandchild['can_view'] || !empty($grandchild['is_role_default'])) ? 'checked' : '' }}>
                             </div>
                             <div class="col-2 text-center">
                                 <input type="hidden" name="permissions[{{ $grandchild['id'] }}][can_edit]" value="0">
@@ -227,20 +254,20 @@
 @push('scripts')
 <script>
 $(function() {
-    // Select All View
+    // Select All View (skip locked role-default checkboxes)
     $('#selectAll').on('click', function() {
-        $('.perm-view').prop('checked', true);
+        $('.perm-view:not(:disabled)').prop('checked', true);
     });
 
-    // Deselect All
+    // Deselect All (skip locked role-default checkboxes)
     $('#deselectAll').on('click', function() {
-        $('.perm-view, .perm-edit').prop('checked', false);
+        $('.perm-view:not(:disabled), .perm-edit:not(:disabled)').prop('checked', false);
     });
 
     // Select Role-Compatible Only — skips incompatible menus
     $('#selectCompatible').on('click', function() {
-        $('.perm-view, .perm-edit').prop('checked', false); // clear all first
-        $('.perm-view.role-compatible').prop('checked', true);
+        $('.perm-view:not(:disabled), .perm-edit:not(:disabled)').prop('checked', false); // clear all first
+        $('.perm-view.role-compatible:not(:disabled)').prop('checked', true);
     });
 
     // When a parent view is checked, also check all compatible children
@@ -249,7 +276,7 @@ $(function() {
             var parentId = $(this).data('menu-id');
             if ($(this).is(':checked')) {
                 // Check all compatible children of this parent
-                $('.perm-view[data-parent-id="' + parentId + '"].role-compatible').prop('checked', true);
+                $('.perm-view[data-parent-id="' + parentId + '"].role-compatible:not(:disabled)').prop('checked', true);
             }
         }
     });
