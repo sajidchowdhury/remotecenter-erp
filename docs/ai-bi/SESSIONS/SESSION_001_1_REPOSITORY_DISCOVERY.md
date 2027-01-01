@@ -139,7 +139,12 @@ Not validated (by design): anything about the live database or server.
 
 ## 11. Git commit reference
 
-Recorded in `PROJECT_STATUS.md` → *Commit history (AI BI)* (hash is written there by the follow-up commit, since a commit cannot contain its own hash). Branch: `main` (owner instruction: "push all updates"). Pushed to `origin/main` on 2027-01-02.
+| Commit | Content |
+|---|---|
+| `6ae4829` | Session 1.1 documentation package (6 files under `docs/ai-bi/`) |
+| *(follow-up)* | Records the hash above in this file and `PROJECT_STATUS.md` (a commit cannot contain its own hash) |
+
+Branch: `main` (owner instruction: "push all updates"). Pushed to `origin/main` on 2027-01-02.
 
 ---
 

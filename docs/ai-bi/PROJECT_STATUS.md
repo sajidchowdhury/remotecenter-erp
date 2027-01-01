@@ -8,7 +8,7 @@
 
 | Session | Title | Status | Commit | Date |
 |---|---|---|---|---|
-| 1.1 | Repository and Application Discovery | **Complete — approved, pushed to `main`** | see *Commit history* | 2027-01-02 |
+| 1.1 | Repository and Application Discovery | **Complete — approved, pushed to `main`** | `6ae4829` | 2027-01-02 |
 | 1.2 | Database Architecture Discovery | Not started | — | — |
 | 1.3 | Sales Module Discovery | Not started | — | — |
 | 1.4 | Inventory Module Discovery | Not started | — | — |
@@ -58,4 +58,4 @@ U1–U12 — see `ARCHITECTURE/EXISTING_ERP_ARCHITECTURE.md` §13. Highest-impac
 
 | Commit | Session | Message |
 |---|---|---|
-| (recorded by follow-up commit) | 1.1 | `docs(ai-bi): add project vision, roadmap, status and Session 1.1 repository discovery` |
+| `6ae4829` | 1.1 | `docs(ai-bi): add project vision, roadmap, status and Session 1.1 repository discovery` |
