@@ -5,7 +5,7 @@
 | **Session ID** | 1.2 (Phase 1 — Existing System Discovery and Architecture Audit) |
 | **Date** | 2027-01-02 |
 | **Repository / commit examined** | `sajidchowdhury/remotecenter-erp` · `main` @ `d92b5cf` (part A) → deployed `e146e30` (part B) |
-| **Status** | **Complete** — part A (repository-derived, `f3073dc`) and part B (live reconciliation, this commit). |
+| **Status** | **Complete** — part A (repository-derived, `f3073dc`) and part B (live reconciliation, `864d51f`). |
 | **Primary deliverables** | `DATABASE/DATABASE_OVERVIEW.md`, `DATABASE_SCHEMA.md`, `DATABASE_RELATIONSHIPS.md`, `SCHEMA_CATALOG_REPO_BASELINE.md`, `ELOQUENT_RELATIONSHIPS_REPO.md` (part A) · `SCHEMA_CATALOG_PRODUCTION.md`, `LIVE_VS_REPO_RECONCILIATION.md`, `scripts/extract/parse_catalog.py`, `reconcile_live.py` (part B) |
 
 ---
@@ -175,7 +175,7 @@ Recorded as **evidence for Sessions 1.3–1.5, not adopted definitions**:
 ## 11. Git commit reference
 
 - **Part A:** `f3073dc` (pushed 2027-01-02).
-- **Part B:** this commit — `docs(ai-bi): Session 1.2 part B — live inspection reconciliation, production schema catalog, U1–U17 closed`. Hash recorded in `PROJECT_STATUS.md` by the follow-up status commit.
+- **Part B:** `864d51f` — `docs(ai-bi): Session 1.2 part B — live inspection reconciliation, production schema catalog, U1–U17 closed` (pushed 2027-01-02).
 
 ---
 

@@ -9,7 +9,7 @@
 | Session | Title | Status | Commit | Date |
 |---|---|---|---|---|
 | 1.1 | Repository and Application Discovery | **Complete — approved, pushed to `main`** | `6ae4829` | 2027-01-02 |
-| 1.2 | Database Architecture Discovery | **Complete** — part A (repository catalog, `f3073dc`) + part B (live reconciliation, U1–U17 resolved, production catalog) pushed to `main` | `f3073dc` (A) + part B commit *(hash below)* | 2027-01-02 |
+| 1.2 | Database Architecture Discovery | **Complete** — part A (repository catalog, `f3073dc`) + part B (live reconciliation, U1–U17 resolved, production catalog) pushed to `main` `f3073dc` (A) + `864d51f` (B) | 2027-01-02 |
 | 1.3 | Sales Module Discovery | **In progress** — started on owner direction 2027-01-02 | — | — |
 | 1.4 | Inventory Module Discovery | Not started | — | — |
 | 1.5 | Existing Business Logic Documentation | Not started | — | — |
@@ -77,4 +77,5 @@ U1–U17 from 1.1/1.2A: **closed** except U2 (deploy path), U9 (fiscal values �
 | `6872cf0` | 1.1 | `docs(ai-bi): record Session 1.1 commit hash in status and session log` |
 | `f3073dc` | 1.2A | `docs(ai-bi): Session 1.2 part A — repository-derived database catalog, relationships and read-only inspection scripts` |
 | `e146e30` | 1.2A | `docs(ai-bi): record 1.2A push, start Session 1.3 per owner, carry part B (U1–U17) forward` |
-| *(this commit)* | 1.2B | `docs(ai-bi): Session 1.2 part B — live inspection reconciliation, production schema catalog, U1–U17 closed` — hash recorded in the next status update |
+| `864d51f` | 1.2B | `docs(ai-bi): Session 1.2 part B — live inspection reconciliation, production schema catalog, U1–U17 closed` |
+| *(this commit)* | 1.2B | `docs(ai-bi): record Session 1.2 part B commit hash; Session 1.2 complete` |
