@@ -192,17 +192,24 @@ ORDER BY 1, 2;
 SELECT c.relname AS table_name, a.attnum AS pos, a.attname AS column,
        format_type(a.atttypid, a.atttypmod) AS data_type,
        a.attnotnull AS not_null,
-       pg_get_expr(d.adbin, d.adrelid) AS default_value,
+       CASE
+           WHEN a.attgenerated = 's' THEN NULL
+           ELSE pg_get_expr(d.adbin, d.adrelid)
+       END AS default_value,
        CASE a.attidentity WHEN '' THEN '' ELSE a.attidentity END AS identity,
-       CASE WHEN g.attgenerated = 's' THEN 'STORED' END AS generated,
-       pg_get_expr(g.attexpr, g.attrelid) AS generation_expression
+       CASE a.attgenerated WHEN 's' THEN 'STORED' ELSE '' END AS generated,
+       CASE
+           WHEN a.attgenerated = 's' THEN pg_get_expr(d.adbin, d.adrelid)
+           ELSE NULL
+       END AS generation_expression
 FROM pg_class c
 JOIN pg_namespace n ON n.oid = c.relnamespace
 JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
 LEFT JOIN pg_attrdef d ON d.adrelid = c.oid AND d.adnum = a.attnum
-LEFT JOIN pg_attribute g ON g.attrelid = c.oid AND g.attnum = a.attnum AND g.attgenerated <> ''
-WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg\_%' ESCAPE '\'
-  AND c.relkind IN ('r','p','v','m') AND NOT c.relispartition
+WHERE n.nspname NOT IN ('pg_catalog','information_schema')
+  AND n.nspname NOT LIKE 'pg\_%' ESCAPE '\'
+  AND c.relkind IN ('r','p','v','m')
+  AND NOT c.relispartition
 ORDER BY 1, 2;
 
 \echo
@@ -315,12 +322,16 @@ ORDER BY 1;
 
 \echo
 \echo '=== 15. VIEWS AND MATERIALIZED VIEWS ==='
-SELECT 'view' AS kind, viewname AS name, owner, definition
-FROM pg_views WHERE schemaname = 'public'
+SELECT 'view' AS kind, viewname AS name, viewowner AS owner, definition
+FROM pg_views
+WHERE schemaname = 'public'
+
 UNION ALL
-SELECT 'matview', matviewname, pg_get_userbyid((SELECT relowner FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                                                WHERE n.nspname = 'public' AND c.relname = matviewname AND c.relkind = 'm')), definition
-FROM pg_matviews WHERE schemaname = 'public'
+
+SELECT 'matview', matviewname, matviewowner, definition
+FROM pg_matviews
+WHERE schemaname = 'public'
+
 ORDER BY 1, 2;
 
 \echo
