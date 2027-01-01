@@ -21,6 +21,7 @@ Turn the existing ERP into an intelligent business management platform — witho
 | [`DATABASE/ELOQUENT_RELATIONSHIPS_REPO.md`](DATABASE/ELOQUENT_RELATIONSHIPS_REPO.md) | All 234 application-level relationship edges (generated) |
 | [`DATABASE/SCHEMA_CATALOG_PRODUCTION.md`](DATABASE/SCHEMA_CATALOG_PRODUCTION.md) | **Live** column-level catalog of the production database (generated from the owner-run read-only inspection, Session 1.2 part B) |
 | [`DATABASE/LIVE_VS_REPO_RECONCILIATION.md`](DATABASE/LIVE_VS_REPO_RECONCILIATION.md) | Every difference between the live database and the repository baseline — tables, columns, FKs, RLS, partitions, functions, views, volumes (generated, Session 1.2 part B) |
+| [`DATABASE/SALES_DATA_MODEL.md`](DATABASE/SALES_DATA_MODEL.md) | **Sales as the ERP actually does it** — state machine, the four recognition moments (revenue at draft, COGS at challan, returns, cash), money and COGS formulas, payments/allocations, five "customer due" definitions, the ERP's own 13 KPI filter patterns, probable report defects, candidate "sale" definitions *(Session 1.3 — draft, awaiting owner review)* |
 | [`DATABASE/scripts/`](DATABASE/scripts/) | Read-only live-inspection SQL for the owner + the reproducible extractors (`extract/`) and the live-catalog parser/reconciler |
 | `ARCHITECTURE/AI_BI_ARCHITECTURE.md`, `ARCHITECTURE/SYSTEM_ARCHITECTURE.md` | Target and combined architecture *(created in Phase 2/3 — not yet present)* |
 | `BUSINESS_LOGIC/`, `IMPLEMENTATION/` | Rules, KPIs, decisions *(created in the session that first needs them)* |
@@ -46,6 +47,8 @@ docs/ai-bi/
 │   ├── SCHEMA_CATALOG_REPO_BASELINE.md   ← generated, repository-derived
 │   ├── SCHEMA_CATALOG_PRODUCTION.md      ← generated, live (Session 1.2 part B)
 │   ├── LIVE_VS_REPO_RECONCILIATION.md    ← generated diff, live vs repository
+│   ├── SALES_DATA_MODEL.md              ← Session 1.3 (draft)
+│   ├── INVENTORY_DATA_MODEL.md          (Session 1.4)
 │   ├── ELOQUENT_RELATIONSHIPS_REPO.md    ← generated, repository-derived
 │   └── scripts/                          ← read-only inspection SQL + extractors
 │       ├── 01_readonly_catalog_inspection.sql
