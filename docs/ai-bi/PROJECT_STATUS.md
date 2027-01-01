@@ -1,18 +1,20 @@
 # Project Status
 
-**Last updated:** 2027-01-02 (Session 1.1 complete and pushed; Session 1.2 part A complete in working tree, part B pending owner)
+**Last updated:** 2027-01-02 (Session 1.2 part A committed and pushed; Session 1.3 started by owner direction; Session 1.2 part B — live inspection — still pending and carried in parallel)
 **Current phase:** 1 — Existing System Discovery and Architecture Audit
-**Next session:** finish 1.2 (part B — live inspection), then 1.3 — Sales Module Discovery
+**Next session:** 1.3 — Sales Module Discovery (**started**, repository-only). In parallel: owner runs `DATABASE/scripts/` on the server so part B of 1.2 can be reconciled.
 
 ## Session tracker
 
 | Session | Title | Status | Commit | Date |
 |---|---|---|---|---|
 | 1.1 | Repository and Application Discovery | **Complete — approved, pushed to `main`** | `6ae4829` | 2027-01-02 |
-| 1.2 | Database Architecture Discovery | **Part A complete** (repository-derived catalog, relationships, inspection scripts — in working tree, uncommitted) · **Part B pending** owner-run read-only inspection on the server | — | — |
-| 1.3 | Sales Module Discovery | Not started | — | — |
+| 1.2 | Database Architecture Discovery | **Part A complete — pushed to `main`** (repository-derived catalog, relationships, inspection scripts) · **Part B pending** (owner-run read-only inspection on the server → reconciliation, U1–U17). *Not complete.* | `f3073dc` (part A) | 2027-01-02 |
+| 1.3 | Sales Module Discovery | **Starting** — owner direction 2027-01-02; repository-only work that does not depend on part B | — | 2027-01-02 |
 | 1.4 | Inventory Module Discovery | Not started | — | — |
 | 1.5 | Existing Business Logic Documentation | Not started | — | — |
+
+> **Record of owner instruction (2027-01-02):** "push all updates; reconcile live vs repo, close U1–U17, and mark 1.2 complete and starting 1.3." Push — done (`f3073dc`). Start 1.3 — done (marked starting). **Reconcile / close U1–U17 / mark 1.2 complete — not done:** no live inspection output has been received (part B has not been run; the AI has no route to production by design, decision D7). U1–U17 stay open and 1.2 stays "part B pending" until the output of `DATABASE/scripts/01_readonly_catalog_inspection.sql` (+ `02_…`, `migrate:status`, `rev-parse HEAD`) is shared. Closing them without that evidence would violate the evidence-tag rule (D2).
 
 ## Completed in Session 1.2 (part A)
 
@@ -28,13 +30,13 @@
 |---|---|---|---|
 | Q1 | Approve Session 1.1 documentation as drafted? | Commit of 1.1 | **Resolved 2027-01-02 — approved** |
 | Q2 | Commit to `main` directly or via branch + PR? | Commit of 1.1 | **Resolved 2027-01-02 — `main` directly** |
-| Q3 | Session 1.2 part B: owner runs read-only catalog SQL on the server and shares output — confirmed? Which role? | 1.2 completion | **Open — scripts ready in `DATABASE/scripts/`** |
+| Q3 | Session 1.2 part B: owner runs read-only catalog SQL on the server and shares output — confirmed? Which role? | 1.2 completion (U1–U17) | **Open — scripts ready in `DATABASE/scripts/` (pushed in `f3073dc`); this is the only blocker for closing 1.2** |
 | Q4 | Can the `debugRC` design docs (`AI_CONTEXT/`, `docs/`) be shared read-only? | Accelerates 1.3–1.5 and Phase 2 | Open |
 | Q5 | Actual production deployment path (three candidates in repo vs owner-stated)? | 1.2 completion | Open |
 | Q6 | Does production run `d92b5cf` with all 222 migrations applied? | 1.2 completion | Open |
-| Q7 | Commit Session 1.2 part A now (recommended, so the server can `git pull` the scripts), or only after part B? | Commit of 1.2A | Open |
+| Q7 | Commit Session 1.2 part A now (recommended, so the server can `git pull` the scripts), or only after part B? | Commit of 1.2A | **Resolved 2027-01-02 — push now (owner instruction); done, `f3073dc`** |
 | Q8 | **Security:** the repository is public and `basic_data_snapshot.sql` contains user credential hashes/tokens and employee/customer personal data — remediation decision (make repo private now; rotate tokens; consider purging history) | Owner action | **Open — recommended immediate** |
-| Q9 | **Security:** revoke the GitHub token that was pasted into chat | Owner action | **Open — recommended immediate** |
+| Q9 | **Security:** revoke the GitHub tokens that were pasted into chat (one on 2027-01-02 for the 1.1 push, a second on 2027-01-02 for the 1.2A push). Neither was written to any file, remote or document. | Owner action | **Open — recommended immediate** |
 
 ## Completed in Session 1.1
 
@@ -76,4 +78,5 @@ U1–U12 — see `ARCHITECTURE/EXISTING_ERP_ARCHITECTURE.md` §13; U13–U17 add
 |---|---|---|
 | `6ae4829` | 1.1 | `docs(ai-bi): add project vision, roadmap, status and Session 1.1 repository discovery` |
 | `6872cf0` | 1.1 | `docs(ai-bi): record Session 1.1 commit hash in status and session log` |
-| — | 1.2A | *in working tree, uncommitted — awaiting owner approval (Q7)* |
+| `f3073dc` | 1.2A | `docs(ai-bi): Session 1.2 part A — repository-derived database catalog, relationships and read-only inspection scripts` |
+| *(this commit)* | 1.2A / 1.3 | `docs(ai-bi): record 1.2A push, start Session 1.3 per owner, carry part B (U1–U17) forward` — hash to be recorded in the next status update |

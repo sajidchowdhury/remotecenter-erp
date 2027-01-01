@@ -5,7 +5,7 @@
 | **Session ID** | 1.2 (Phase 1 — Existing System Discovery and Architecture Audit) |
 | **Date** | 2027-01-02 |
 | **Repository / commit examined** | `sajidchowdhury/remotecenter-erp` · `main` @ `d92b5cf` |
-| **Status** | **Part A complete** (everything derivable from the repository) · **Part B pending** (owner runs `DATABASE/scripts/` on the server) · not committed |
+| **Status** | **Part A complete — pushed to `main`** (`f3073dc`) · **Part B pending** (owner runs `DATABASE/scripts/` on the server) · session **not complete** until part B is reconciled |
 | **Primary deliverables** | `DATABASE/DATABASE_OVERVIEW.md`, `DATABASE/DATABASE_SCHEMA.md`, `DATABASE/DATABASE_RELATIONSHIPS.md`, `DATABASE/SCHEMA_CATALOG_REPO_BASELINE.md`, `DATABASE/ELOQUENT_RELATIONSHIPS_REPO.md`, `DATABASE/scripts/` |
 
 ---
@@ -127,7 +127,8 @@ U1 deployed commit & migrations · U2 deploy path · U3 live RLS/GUC · U4 parti
 
 ## 11. Git commit reference
 
-**None yet.** Part A documents are in the working tree only. Proposed once the owner approves (and optionally after part B): `docs(ai-bi): Session 1.2 part A — repository-derived database catalog, relationships and read-only inspection scripts`.
+- **Part A:** `f3073dc` — `docs(ai-bi): Session 1.2 part A — repository-derived database catalog, relationships and read-only inspection scripts` (pushed to `main` 2027-01-02, owner instruction "push all updates"). Validation before commit: `git diff --cached --check` clean; vendored extractors re-run → both generated catalogs byte-identical; sensitive-data scan of `DATABASE/` clean (no e-mails, hashes, IPs, phone numbers, tokens or data rows); `scripts/` re-read — §18b uses `pg_stats.most_common_vals`, confirming the catalog-only claim.
+- **Part B:** no commit — not performed. Owner instruction of 2027-01-02 also asked to "reconcile live vs repo, close U1–U17, and mark 1.2 complete". That cannot be done without the live output: no part-B output has been received, and the AI has no route to production (D7). The session therefore stays **open at part B**; U1–U17 remain open. Owner also directed that Session 1.3 start now — recorded in `PROJECT_STATUS.md`; 1.3 is repository-only and does not depend on part B.
 
 ---
 
@@ -147,7 +148,7 @@ U1 deployed commit & migrations · U2 deploy path · U3 live RLS/GUC · U4 parti
 
 ## 13. Items requiring owner approval / input
 
-1. Approve part A documentation for commit now, or commit only after part B is reconciled (recommended: commit part A now so the inspection scripts are versioned on GitHub and can be fetched on the server with `git pull`).
-2. Run part B (read-only scripts) and share the output.
-3. Remediation decision for the public data snapshot (§9.1) and token revocation (§9.2).
+1. ~~Approve part A documentation for commit now, or commit only after part B is reconciled~~ — **Resolved 2027-01-02:** part A pushed as `f3073dc` on owner instruction.
+2. **Run part B (read-only scripts) and share the output** — the scripts are now on GitHub (`f3073dc`), so the server can `git pull` them. This is the single remaining step to reconcile live vs repo, close U1–U17 and complete Session 1.2.
+3. Remediation decision for the public data snapshot (§9.1) and revocation of both pasted tokens (§9.2).
 4. Still open from 1.1: `debugRC` design docs access (Q4); deployment path (Q5).
