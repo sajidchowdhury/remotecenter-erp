@@ -10,6 +10,13 @@
 | **Commit examined** | `main` @ `d92b5cf` |
 | **Status** | Approved by owner 2027-01-02 (Session 1.1 complete) |
 
+> **Amendments from Session 1.2 (2027-01-02)** — kept inline rather than rewritten, so the record of what 1.1 concluded stays visible:
+> - §7.3 said 9 materialized views; the baseline defines **10** (adds `mv_consolidated_trial_balance`, `08_consolidation.sql`).
+> - §6.3 lists the **41 baseline** RLS tables; migrations add RLS to ~20 more tables (commission, audit logs, approvals, notifications, fixed assets, consolidation, damage, branch demand). Live count pending part B.
+> - §8.1/§9.1 mention two partitioned tables; migrations partition **~21 more** (14 transaction headers, 5 sub-ledgers, `journal_entries`, `journal_lines`, `daily_warehouse_stock_summary`) — see `DATABASE/DATABASE_OVERVIEW.md` §5.
+> - §8.1/§9.1 said child FKs to partitioned parents are trigger-enforced: confirmed — **no declarative FK points into `sales_invoices` or `stock_transactions`**; the trigger functions live in migrations, not the baseline.
+> - The database does carry **192 declarative FK edges on 74 tables** (1.1 did not count them); 78 of 234 Eloquent relationships have no FK — `DATABASE/DATABASE_RELATIONSHIPS.md`.
+
 ---
 
 ## 0. How to read this document

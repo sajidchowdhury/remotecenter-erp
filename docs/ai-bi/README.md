@@ -15,8 +15,13 @@ Turn the existing ERP into an intelligent business management platform — witho
 | [`PROJECT_STATUS.md`](PROJECT_STATUS.md) | **Start here every session** — what is done, what is next, open questions, commit log |
 | [`ARCHITECTURE/EXISTING_ERP_ARCHITECTURE.md`](ARCHITECTURE/EXISTING_ERP_ARCHITECTURE.md) | Verified map of the current application (Session 1.1) |
 | [`SESSIONS/`](SESSIONS/) | One document per session — objective, findings, evidence, unknowns, next steps |
+| [`DATABASE/DATABASE_OVERVIEW.md`](DATABASE/DATABASE_OVERVIEW.md) | Connectivity, schemas, extensions, roles, partitioning, RLS, MVs, security observations (Session 1.2) |
+| [`DATABASE/DATABASE_SCHEMA.md`](DATABASE/DATABASE_SCHEMA.md) | Narrative schema summary + migration delta; full column-level catalog in `SCHEMA_CATALOG_REPO_BASELINE.md` (generated) |
+| [`DATABASE/DATABASE_RELATIONSHIPS.md`](DATABASE/DATABASE_RELATIONSHIPS.md) | Three relationship layers (declarative FKs, trigger FKs, Eloquent), sales & inventory maps, join rules |
+| [`DATABASE/ELOQUENT_RELATIONSHIPS_REPO.md`](DATABASE/ELOQUENT_RELATIONSHIPS_REPO.md) | All 234 application-level relationship edges (generated) |
+| [`DATABASE/scripts/`](DATABASE/scripts/) | Read-only live-inspection SQL for the owner + the reproducible schema extractors |
 | `ARCHITECTURE/AI_BI_ARCHITECTURE.md`, `ARCHITECTURE/SYSTEM_ARCHITECTURE.md` | Target and combined architecture *(created in Phase 2/3 — not yet present)* |
-| `DATABASE/`, `BUSINESS_LOGIC/`, `IMPLEMENTATION/` | Schema, rules, KPIs, decisions *(created in the session that first needs them)* |
+| `BUSINESS_LOGIC/`, `IMPLEMENTATION/` | Rules, KPIs, decisions *(created in the session that first needs them)* |
 
 Files for later phases are created in the session that first needs them; there are no empty placeholders.
 
@@ -32,12 +37,17 @@ docs/ai-bi/
 │   ├── EXISTING_ERP_ARCHITECTURE.md      ← Session 1.1
 │   ├── AI_BI_ARCHITECTURE.md             (Phase 2/3)
 │   └── SYSTEM_ARCHITECTURE.md            (Phase 3)
-├── DATABASE/                             (Sessions 1.2–1.4)
-│   ├── DATABASE_OVERVIEW.md
-│   ├── DATABASE_SCHEMA.md
-│   ├── DATABASE_RELATIONSHIPS.md
-│   ├── SALES_DATA_MODEL.md
-│   └── INVENTORY_DATA_MODEL.md
+├── DATABASE/                             (Session 1.2)
+│   ├── DATABASE_OVERVIEW.md              ← Session 1.2
+│   ├── DATABASE_SCHEMA.md                ← Session 1.2
+│   ├── DATABASE_RELATIONSHIPS.md         ← Session 1.2
+│   ├── SCHEMA_CATALOG_REPO_BASELINE.md   ← generated, repository-derived
+│   ├── ELOQUENT_RELATIONSHIPS_REPO.md    ← generated, repository-derived
+│   └── scripts/                          ← read-only inspection SQL + extractors
+│       ├── 01_readonly_catalog_inspection.sql
+│       ├── 02_optional_runtime_metadata.sql
+│       ├── README.md
+│       └── extract/                      ← pure-stdlib parsers (no DB access)
 ├── BUSINESS_LOGIC/                       (Session 1.5 → Phase 2)
 │   ├── BUSINESS_GLOSSARY.md
 │   ├── SALES_RULES.md
