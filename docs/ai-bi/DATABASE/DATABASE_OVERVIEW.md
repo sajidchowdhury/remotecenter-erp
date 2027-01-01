@@ -5,12 +5,32 @@
 | **Document** | `DATABASE/DATABASE_OVERVIEW.md` |
 | **Phase / Session** | Phase 1 — Session 1.2 (Database Architecture Discovery) |
 | **Date** | 2027-01-02 |
-| **Commit examined** | `main` @ `d92b5cf` |
-| **Status** | Part A (repository-derived) complete · Part B (live inspection) **pending owner** |
+| **Commit examined** | `main` @ `d92b5cf` (part A) → deployed `e146e30` (part B, live) |
+| **Status** | **Complete** — Part A (repository-derived) + Part B (live inspection reconciled 2027-01-02). Live facts in the amendments block below; full evidence in `LIVE_VS_REPO_RECONCILIATION.md`; live column-level catalog in `SCHEMA_CATALOG_PRODUCTION.md`. |
 
-Evidence tags: **[Verified: repo]** read from the repository · **[Hypothesis]** inferred · **[Unknown]** needs the live database · **[Decision]** needs owner approval.
+Evidence tags: **[Verified: repo]** read from the repository · **[Verified: live]** read from the owner-run read-only inspection (2027-01-01 21:41 UTC, PostgreSQL 16.15) · **[Hypothesis]** inferred · **[Unknown]** needs more evidence · **[Decision]** needs owner approval.
 
-> **Nothing in this document was read from the production database.** The AI sandbox has no route to production. Everything marked *repo* comes from configuration files, the baseline SQL (`laravel/database/sql/`), migrations, and models. The live database is the only authority on what actually exists; Part B (`DATABASE/scripts/`) reconciles the two.
+> **Amendments from Part B — live inspection (2027-01-02).** The sections below keep the part-A text so the record of what the repository said stays visible; where the live database disagrees, **the live database is authoritative** (decision D9).
+>
+> | § | Part A said (repository) | Live database says | Level |
+> |---|---|---|---|
+> | §1 | Actual host/version unknown | PostgreSQL **16.15** (Ubuntu 22.04), up since 2026-08-20; `shared_buffers` 1 GB, `effective_cache_size` 2 GB, `work_mem` 16 MB, `max_connections` 100 (24 in use; the cluster is shared with six other application roles); timezone `Etc/UTC`; `search_path "$user", public` | Verified: live |
+> | §2 | `archive`, `partman`, `cron` schemas hypothesised | **Only `public` exists** (489 relations incl. children: 104 tables, 25 partitioned parents, 14 MVs, 12 views, 122 sequences). Nothing has been archived. | Verified: live |
+> | §3 | pg_cron / pg_partman "Unknown" | **Neither is installed.** Extensions: `btree_gist`, `pg_trgm`, `pgcrypto`, `plpgsql`. All in-database scheduled jobs are therefore inert; only the Laravel scheduler can run them. | Verified: live |
+> | §4 | `rcerp_app` owner, live privileges unknown | Confirmed: `NOSUPERUSER`, `NOBYPASSRLS`, `LOGIN`; owner of all 129 tables; full DML on 501 objects; sole grantee; **no default ACLs**; **no read-only role exists**. | Verified: live |
+> | §5 | ~28 partitioned expected; 2027 coverage unknown | **25 partitioned parents**, all with `DEFAULT`. 2027 partitions exist **only** for `journal_entries`/`journal_lines` (Jan–Jun 2027). `sales_invoices`/`stock_transactions` have 2025 months + default; the rest 2026 + `pre2026` + default. 2026/2027 rows outside those ranges land in `_default`. Partitioning GUCs from the migration are **not in effect** (`partitionwise_join/aggregate = off`, `max_locks_per_transaction = 64`). | Verified: live |
+> | §6 | RLS 41 + "live count > 41"; deny-by-default by absence | **70 tables, 325 policies**; all `FORCE`d except `shadow_demand_comparisons`. **The database carries a default `app.branch_id=0, app.is_admin=true` for all roles** — set outside version control — so a direct connection is *admin*, not denied. No parameter ACLs. | Verified: live |
+> | §7 | 10 MVs / 4 views / 21 functions / 36 triggers (repo) | Live: **14 MVs** (all populated, 16–80 kB), **12 views** (+8 partition-health/summary views), **167 functions** owned by `rcerp_app` (one `SECURITY DEFINER`: `fn_financial_audit_trigger`), **242 triggers** (none disabled). | Verified: live |
+> | §8 | Snapshot counts (1,230 products, 5 branches); transactional volumes unknown | Live counters (cumulative since 2026-08-20): `customers` 2,448, `suppliers` 107, `employees` 146, `users` 136, `warehouses` 22, **`branches` 4, `products` 5**, `product_groups` 0, `product_uom_conversions` 0, **`sales_invoice_items` 8** (11 ins / 3 del), `sales_invoice_dispatches` 8, **`customer_payments` 2**, `invoice_payment_allocations` 0, `sales_draft_carts` 11, `purchase_orders` 1, `branch_demands` 3, `stock_take_sessions` 1, `warehouse_stock` 2, `sales_challans` 0, `sales_returns` 0. **The production database holds master data plus a handful of transactions — pilot scale.** | Verified: live |
+>
+> **Consequences for the AI BI design (supersede the part-A text where they differ):**
+> 1. The BI connection must issue `SET LOCAL app.is_admin = false` and `SET LOCAL app.branch_id = <authenticated user's branch>` inside every analytical transaction; it can never rely on a deny-by-default. (§6, §11)
+> 2. The BI role needs `ALTER DEFAULT PRIVILEGES … GRANT SELECT` because none exist — otherwise every new table from a migration is invisible to it. (§4.1)
+> 3. Three sub-ledger FKs do not exist live (`customer_ledger → customers`, `supplier_ledger → suppliers`, `employee_ledger → employees`): analytical joins on them must be `LEFT JOIN` + orphan reporting. (→ `DATABASE_RELATIONSHIPS.md` §5)
+> 4. Partition pruning still works via the `DEFAULT` partition, but 2027 data for 23 tables currently lives in `_default`; the SQL layer must not assume named 2027 partitions. (§5)
+> 5. KPI validation cannot rely on production volumes in Phase 2–4; a representative dataset (legacy export or synthetic) is needed — owner decision (`PROJECT_STATUS.md` Q10). (§8)
+
+> **Nothing in the part-A sections was read from the production database.** The AI sandbox has no route to production. Everything marked *repo* comes from configuration files, the baseline SQL (`laravel/database/sql/`), migrations, and models. The live database is the only authority on what actually exists; Part B (`DATABASE/scripts/`) reconciles the two.
 
 ---
 
@@ -68,7 +88,7 @@ Whether `pg_cron` and `pg_partman` are actually installed on production is **[Un
 | `GRANT SELECT ON ALL TABLES IN SCHEMA public` + `ALTER DEFAULT PRIVILEGES … GRANT SELECT` (future tables/MVs) | read only; no `INSERT/UPDATE/DELETE/TRUNCATE/TRIGGER` |
 | `REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM <bi_role>` (then allow none) | trigger functions and `refresh_all_report_views()` must not be callable by the BI connection |
 | `ALTER ROLE <bi_role> SET statement_timeout = '15s'`, `SET lock_timeout = '3s'`, `SET default_transaction_read_only = on`, `CONNECTION LIMIT 3` | cost control enforced even if the service misbehaves |
-| RLS interaction | policies read `current_setting('app.branch_id' / 'app.is_admin')`. The BI service must `SET` these per connection from the **authenticated ERP user's** branch/admin status — never from the question text |
+| RLS interaction | policies read `current_setting('app.branch_id' / 'app.is_admin')`. **Live: the database default is `app.is_admin = true` for every role** (Part B), so the BI service must `SET LOCAL app.is_admin = false` and `SET LOCAL app.branch_id = <n>` at the start of every analytical transaction from the **authenticated ERP user's** branch/admin status — never from the question text, never relying on the default |
 | Audit | `pgaudit` or application-side query log — **[Decision]** for Phase 7 |
 
 ## 5. Partitioning strategy **[Verified: repo; live partition inventory Unknown]**
@@ -127,21 +147,26 @@ The committed `basic_data_snapshot.sql` (generated 2026-07-30) inserts master/co
 
 Transactional volumes (invoices/day, ledger rows, stock movements) are **[Unknown]** → Part B §06/§17 (`reltuples`, `n_live_tup`).
 
-## 9. Repository-derived vs live — reconciliation plan
+## 9. Repository-derived vs live — reconciliation results (Part B, 2027-01-02)
 
-| # | Question | Repository answer | Part B section that verifies |
-|---|---|---|---|
-| U1 | Deployed commit & applied migrations | repo `d92b5cf`, 222 migration files | `git rev-parse HEAD`, `php artisan migrate:status` |
-| U3 | Live RLS tables/policies; GUC defaults | 41 baseline + migration additions; no DB-level defaults | §05a, §12, §12b |
-| U4 | Attached partitions; 2027 coverage; archive schema | 2026-only children in baseline | §03, §07a/b, optional §O2 |
-| U5 | `branch_id` presence | per SCHEMA_CATALOG §1 | §08 |
-| U6 | Trigger-enforced FKs | `fn_fk_si_check`, `fn_st_reversal_fk_check`, `fn_fk_ce_si_check`, … | §13, §14b (function bodies) |
-| U7 | Database functions | 21 + 34 (names) | §14a/b |
-| U8 | `rcerp_app` privileges; BYPASSRLS | owner / `ALL ON SCHEMA` | §02a, §04a–c |
-| U9 | Fiscal-year configuration | `config/fiscal.php`, `fiscal_years` table | §18b (values), Session 1.3 |
-| new | Is `sales_invoices.id` unique across partitions? | PK is `(id, invoice_date)`; identity column → practically unique, not constrained | §14b `fn_fk_si_check` body; §10a |
-| new | Actual status / type vocabularies in use | CHECK lists in baseline (`status IN ('draft','confirmed','cancelled','reversed')`, `payment_mode IN ('cash','bank','mobile_banking','cheque','adjustment')`) | §18b |
-| new | MV freshness | 5-minute scheduler | optional §O3 |
+| # | Question | Repository answer | Live answer | Level |
+|---|---|---|---|---|
+| U1 | Deployed commit & applied migrations | repo `d92b5cf`, 222 migration files | deployed **`e146e30`**, **222/222 ran**, 0 pending | Verified: live |
+| U3 | Live RLS tables/policies; GUC defaults | 41 baseline + migration additions; no DB-level defaults | **70 tables / 325 policies**; DB default `app.is_admin=true` | Verified: live |
+| U4 | Attached partitions; 2027 coverage; archive schema | 2026-only children in baseline | 25 parents, all with default; 2027 only on GL tables; no archive schema | Verified: live |
+| U5 | `branch_id` presence | per SCHEMA_CATALOG §1 | confirmed (28 RLS tables without it) | Verified: live |
+| U6 | Trigger-enforced FKs | `fn_fk_si_check`, `fn_st_reversal_fk_check`, `fn_fk_ce_si_check`, … | 23 constraint triggers + ~80 GL `je_fk`/`je_cascade` triggers; one declarative FK into `stock_transactions` | Verified: live |
+| U7 | Database functions | 21 + 34 (names) | 167 owned by `rcerp_app`; all 21 present | Verified: live |
+| U8 | `rcerp_app` privileges; BYPASSRLS | owner / `ALL ON SCHEMA` | owner, full DML, `NOBYPASSRLS`; no read-only role | Verified: live |
+| U9 | Fiscal-year configuration | `config/fiscal.php`, `fiscal_years` table | structure only (1 fiscal year, 12 periods); values not captured → Session 1.3 | Partial |
+| U13 | Is `sales_invoices.id` unique across partitions? | PK `(id, invoice_date)`; identity → practically unique | identity on parent, single sequence → **unique** | Verified: live |
+| vocab | Status / type vocabularies in use | CHECK lists in baseline | CHECK lists confirmed live; planner stats exist only for master tables (transactional tables never analysed) | Verified: live |
+| U12 | `mv_stock_valuation` definition | — | ≡ `warehouse_stock` for `qty > 0`, `stock_value = qty × avg_cost` | Verified: live |
+| U14 | Transactional volumes | unknown | pilot scale (§8 amendment) | Verified: live |
+| U15 | pg_cron / pg_partman | referenced by migrations | **not installed** | Verified: live |
+| U17 | FKs lost by partition conversion | 78 app-only Eloquent edges | +3 sub-ledger party FKs lost (`customer_ledger`, `supplier_ledger`, `employee_ledger`) | Verified: live |
+
+Evidence appendix with every diff: `LIVE_VS_REPO_RECONCILIATION.md`. Remaining open: U2 (deploy path), U9 (fiscal values), U10 (`debugRC` docs), U11 (UOM basis → 1.4), plus new U18–U23 (`SESSIONS/SESSION_001_2_DATABASE_DISCOVERY.md` §8).
 
 ## 10. Security observations **[Verified: repo — owner decision required]**
 
@@ -161,4 +186,4 @@ Transactional volumes (invoices/day, ledger rows, stock movements) are **[Unknow
 
 ---
 
-*Part B of this document will be completed from the owner-run inspection output. Sections marked [Unknown] are the reconciliation checklist.*
+*Part B completed 2027-01-02 from the owner-run inspection output. Sections marked [Verified: live] and the amendments block are the live truth; residual unknowns are listed in §9.*

@@ -16,6 +16,14 @@
 > - §8.1/§9.1 mention two partitioned tables; migrations partition **~21 more** (14 transaction headers, 5 sub-ledgers, `journal_entries`, `journal_lines`, `daily_warehouse_stock_summary`) — see `DATABASE/DATABASE_OVERVIEW.md` §5.
 > - §8.1/§9.1 said child FKs to partitioned parents are trigger-enforced: confirmed — **no declarative FK points into `sales_invoices` or `stock_transactions`**; the trigger functions live in migrations, not the baseline.
 > - The database does carry **192 declarative FK edges on 74 tables** (1.1 did not count them); 78 of 234 Eloquent relationships have no FK — `DATABASE/DATABASE_RELATIONSHIPS.md`.
+>
+> **Amendments from Session 1.2 part B — live inspection (2027-01-02; the live database is authoritative, decision D9)** — see `DATABASE/DATABASE_OVERVIEW.md` (amendments block) and `DATABASE/LIVE_VS_REPO_RECONCILIATION.md`:
+> - §1/§3: production runs **exactly `e146e30`** with 222/222 migrations; PostgreSQL 16.15; the committed config paths are templates (real path still unconfirmed).
+> - §6.3: RLS is live on **70 tables / 325 policies** (not 41), but **the database carries `app.is_admin = true` as a default for every role** — a direct connection is *admin*, not deny-by-default as §6.3 states. The BI service must set the GUCs explicitly per transaction (D11).
+> - §7.3: **14 MVs / 12 views / 167 functions live**; `pg_cron` and `pg_partman` are **not installed**, so the in-database jobs named in §10 do not run — only the Laravel scheduler can.
+> - §8.1/§9.1: child FKs into `sales_invoices` are trigger-enforced (7 constraint triggers); one declarative composite FK into `stock_transactions` exists; `sales_invoices.id`/`stock_transactions.id` are identity columns on the parent → unique across partitions; 2027 partitions exist only for the GL tables (other tables use `_default`).
+> - §10: three scheduled layers are configured; live, the pg_cron layer is inert and no application backend was observed at inspection time (worker status unverified).
+> - **Scale:** production holds master data plus a handful of transactions (≈8 invoice lines, 2 payments, 5 products) — pilot scale; see `PROJECT_STATUS.md` Q11.
 
 ---
 

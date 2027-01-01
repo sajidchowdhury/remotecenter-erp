@@ -19,7 +19,9 @@ Turn the existing ERP into an intelligent business management platform — witho
 | [`DATABASE/DATABASE_SCHEMA.md`](DATABASE/DATABASE_SCHEMA.md) | Narrative schema summary + migration delta; full column-level catalog in `SCHEMA_CATALOG_REPO_BASELINE.md` (generated) |
 | [`DATABASE/DATABASE_RELATIONSHIPS.md`](DATABASE/DATABASE_RELATIONSHIPS.md) | Three relationship layers (declarative FKs, trigger FKs, Eloquent), sales & inventory maps, join rules |
 | [`DATABASE/ELOQUENT_RELATIONSHIPS_REPO.md`](DATABASE/ELOQUENT_RELATIONSHIPS_REPO.md) | All 234 application-level relationship edges (generated) |
-| [`DATABASE/scripts/`](DATABASE/scripts/) | Read-only live-inspection SQL for the owner + the reproducible schema extractors |
+| [`DATABASE/SCHEMA_CATALOG_PRODUCTION.md`](DATABASE/SCHEMA_CATALOG_PRODUCTION.md) | **Live** column-level catalog of the production database (generated from the owner-run read-only inspection, Session 1.2 part B) |
+| [`DATABASE/LIVE_VS_REPO_RECONCILIATION.md`](DATABASE/LIVE_VS_REPO_RECONCILIATION.md) | Every difference between the live database and the repository baseline — tables, columns, FKs, RLS, partitions, functions, views, volumes (generated, Session 1.2 part B) |
+| [`DATABASE/scripts/`](DATABASE/scripts/) | Read-only live-inspection SQL for the owner + the reproducible extractors (`extract/`) and the live-catalog parser/reconciler |
 | `ARCHITECTURE/AI_BI_ARCHITECTURE.md`, `ARCHITECTURE/SYSTEM_ARCHITECTURE.md` | Target and combined architecture *(created in Phase 2/3 — not yet present)* |
 | `BUSINESS_LOGIC/`, `IMPLEMENTATION/` | Rules, KPIs, decisions *(created in the session that first needs them)* |
 
@@ -42,12 +44,14 @@ docs/ai-bi/
 │   ├── DATABASE_SCHEMA.md                ← Session 1.2
 │   ├── DATABASE_RELATIONSHIPS.md         ← Session 1.2
 │   ├── SCHEMA_CATALOG_REPO_BASELINE.md   ← generated, repository-derived
+│   ├── SCHEMA_CATALOG_PRODUCTION.md      ← generated, live (Session 1.2 part B)
+│   ├── LIVE_VS_REPO_RECONCILIATION.md    ← generated diff, live vs repository
 │   ├── ELOQUENT_RELATIONSHIPS_REPO.md    ← generated, repository-derived
 │   └── scripts/                          ← read-only inspection SQL + extractors
 │       ├── 01_readonly_catalog_inspection.sql
 │       ├── 02_optional_runtime_metadata.sql
 │       ├── README.md
-│       └── extract/                      ← pure-stdlib parsers (no DB access)
+│       └── extract/                      ← pure-stdlib parsers (no DB access); parse_catalog.py + reconcile_live.py turn an inspection dump into the two live documents
 ├── BUSINESS_LOGIC/                       (Session 1.5 → Phase 2)
 │   ├── BUSINESS_GLOSSARY.md
 │   ├── SALES_RULES.md

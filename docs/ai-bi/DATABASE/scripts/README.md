@@ -73,3 +73,20 @@ After part B, the same renderers will consume the live catalog to produce `SCHEM
 | 12–14 | Live RLS policy set (baseline 41 tables + migration additions), trigger functions `fn_fk_si_check` / `fn_st_reversal_fk_check` |
 | 15–18 | MV definitions and freshness, **actual status/value vocabularies** for the business glossary, column cardinalities |
 | 02_optional | pg_cron / pg_partman configuration, MV refresh history |
+
+## Part B tooling — from inspection dump to live documents (added 2027-01-02)
+
+The owner's `psql` output is parsed and reconciled with two pure-stdlib scripts (no database access). Keep the dump outside Git; publish only the generated documents.
+
+```bash
+# from the repository root; <dump> = rcerp_catalog_YYYY-MM-DD.txt (aligned format, as produced above)
+python3 -I docs/ai-bi/DATABASE/scripts/extract/parse_catalog.py   <dump> /tmp/live/catalog.json
+python3 -I docs/ai-bi/DATABASE/scripts/extract/reconcile_live.py  /tmp/live/catalog.json \
+    /tmp/live/schema_repo.json /tmp/live/migrations_repo.json \
+    <migrate_status.txt> <git_commit.txt> laravel /tmp/live
+#   → /tmp/live/LIVE_VS_REPO_RECONCILIATION.md and /tmp/live/SCHEMA_CATALOG_PRODUCTION.md
+```
+
+`schema_repo.json` / `migrations_repo.json` are produced by `extract_schema.py` and `index_migrations.py` (above) at the deployed commit. `reconcile_live.py` closes the U1–U17 checklist, diffs tables/columns/FKs/RLS/partitions/functions/views/indexes against the repository model and reports volume indicators from `pg_stat_all_tables` (counters only). Both generated documents reproduced byte-identically on 2027-01-02 from the production dump.
+
+Known limits: §14b (function bodies) is intentionally bounded; partition *children* are not in §17, so their row counts are inferred from item tables; the dump contains no row data by construction.
