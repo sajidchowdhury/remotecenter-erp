@@ -520,11 +520,20 @@ class SalesInvoiceController extends Controller
      *                  paper). With ?auto_print=1 the browser's print dialog
      *                  opens as soon as the page has rendered.
      *
+     * ?view=report is an alias for the A4 "Invoice report" (report()): this
+     * route has existed for years, so it is in production's cached route map
+     * even when the newer {id}/report route is not yet (see
+     * App\Support\InvoiceReportUrl).
+     *
      * Branch-specific header/footer images are loaded from the branch model
      * and injected into the view for rendering.
      */
     public function printInvoice(int $id)
     {
+        if (request()->input('view') === 'report') {
+            return $this->report($id);
+        }
+
         $invoice = SalesInvoice::with(['items.product', 'customer', 'branch.company', 'salesman', 'dispatchers'])
             ->findOrFail($id);
 

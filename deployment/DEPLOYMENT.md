@@ -340,3 +340,4 @@ sudo systemctl reload php8.3-fpm
 | Session lost | Redis running? `redis-cli ping` → PONG |
 | DB connection refused | `sudo systemctl status postgresql`, check `.env` DB_* values |
 | CSS missing | `laravel/public/assets/css/rc-erp.css` and `rc-erp-ds.css` exist? Rebuild with `npm run build:css` |
+| New page 404 right after `git pull` (views updated fine) | Route cache predates the new route: run §15's `php artisan route:cache && php artisan view:cache && sudo systemctl reload php8.3-fpm` |

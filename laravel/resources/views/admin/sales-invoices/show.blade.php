@@ -34,13 +34,9 @@
     $printInvoiceUrl = route('admin.sales-invoices.print-invoice', ['id' => $invoice->id, 'auto_print' => 1]);
     // Paper report of this page's main content (particulars, items, dispatches,
     // GL journal entry, customer ledger) — same read access as this page.
-    // Production serves a cached route map (php artisan route:cache): after a
-    // deploy that has not refreshed it yet the named route is unknown, and a
-    // bare route() would 500 this whole page. Fall back to the literal path so
-    // the button always renders (it 404s only until the route cache is rebuilt).
-    $reportUrl = \Illuminate\Support\Facades\Route::getRoutes()->hasNamedRoute('admin.sales-invoices.report')
-        ? route('admin.sales-invoices.report', $invoice->id)
-        : url('admin/sales-invoices/' . $invoice->id . '/report');
+    // Resolves to {id}/report, or to the print-invoice?view=report alias while
+    // production's cached route map does not know the newer route yet.
+    $reportUrl = \App\Support\InvoiceReportUrl::page($invoice->id);
 
     // GL journal lines totals
     $glDebitTotal = 0.0;

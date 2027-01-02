@@ -9,6 +9,8 @@
     Output modes (SalesInvoiceController::report):
       - default    → HTML with a screen-only toolbar (Print / Save as PDF)
       - ?mode=pdf  → DomPDF server-side PDF
+    Also served on print-invoice?view=report while production's route cache
+    predates the report route (App\Support\InvoiceReportUrl).
 
     Markup is plain tables and blocks (no flex/grid) so DomPDF renders the
     same layout as the browser. Section wording mirrors the show page.
@@ -52,6 +54,10 @@
 
     $createdBy = $invoice->created_by ? \App\Models\Employee::find($invoice->created_by) : null;
     $createdByName = $createdBy?->name;
+
+    // "Save as PDF" — the report route, or the print-invoice?view=report alias
+    // while production's cached route map does not know the newer route yet.
+    $pdfUrl = \App\Support\InvoiceReportUrl::pdf($invoice->id);
 @endphp
 
 <!DOCTYPE html>
@@ -182,7 +188,7 @@
             </div>
             <div class="rt-actions">
                 <button type="button" class="rt-btn rt-primary" onclick="window.print()">Print</button>
-                <a class="rt-btn" href="{{ route('admin.sales-invoices.report', ['id' => $invoice->id, 'mode' => 'pdf']) }}">Save as PDF</a>
+                <a class="rt-btn" href="{{ $pdfUrl }}">Save as PDF</a>
                 <a class="rt-btn" href="{{ route('admin.sales-invoices.show', $invoice->id) }}">Invoice details</a>
                 <button type="button" class="rt-btn" onclick="window.close()" style="display:none;">Close window</button>
             </div>
