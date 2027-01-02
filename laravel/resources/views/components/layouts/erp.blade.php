@@ -4,7 +4,9 @@
   Provides the showcase design: sticky two-row nav (brand + role badge +
   branch switcher + notification bell, optional tab strip), DB-driven sidebar
   (ported from layouts/admin.blade.php so every sales page has the navigation
-  menu + top bar), flash messages, content slot, and a sticky amber-900 footer.
+  menu + top bar), flash messages and content slot. No footer bar: like
+  layouts/admin.blade.php, the only persistent bottom element is the help
+  system's floating pill (partials/help-system).
 
   CRITICAL: This file lives at resources/views/components/layouts/erp.blade.php
   (NOT resources/views/layouts/) because Laravel only auto-discovers anonymous
@@ -428,10 +430,8 @@
         </div>
     </div>
 
-    {{-- ==================== STICKY FOOTER (no-print) ==================== --}}
-    <footer class="no-print shrink-0 bg-amber-900 text-amber-100 py-3 text-center text-xs mt-auto">
-        Remote Center — code with love and coffee by mycreativecode © {{ date('Y') }}
-    </footer>
+    {{-- No footer bar (removed at owner request): body is min-h-screen flex-col
+         with flex-1 on the content container, so nothing is left hanging. --}}
 
     {{-- ==================== SCRIPTS ==================== --}}
     <script src="/assets/js/bootstrep/bootstrap.bundle.min.js"></script>
