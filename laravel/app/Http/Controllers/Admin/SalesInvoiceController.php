@@ -551,6 +551,51 @@ class SalesInvoiceController extends Controller
     }
 
     /**
+     * P1-6b: Invoice report — everything the show page carries that belongs on
+     * paper: invoice particulars, items, dispatches, GL journal entry and the
+     * customer ledger entries, laid out as a report (not the admin UI).
+     *
+     * Two output modes, like printInvoice():
+     *   - ?mode=pdf  → DomPDF server-side PDF
+     *   - default    → HTML view with a screen-only toolbar (Print / Save as PDF)
+     *
+     * @see resources/views/admin/sales-invoices/report.blade.php
+     */
+    public function report(int $id)
+    {
+        // Read access is enforced by the route middleware (same roles as the show page);
+        // like printInvoice(), no extra policy check here.
+        $invoice = SalesInvoice::with([
+            'items.product', 'dispatches.product', 'customer', 'branch.company', 'salesman', 'dispatchers',
+            'journalEntry.lines.ledger',
+        ])->findOrFail($id);
+
+        $customerLedgerEntries = DB::table('customer_ledger')
+            ->where('reference_type', 'sales_invoice')
+            ->where('reference_id', $id)
+            ->orderBy('id')
+            ->get();
+
+        $data = [
+            'title'   => 'Invoice Report ' . $invoice->invoice_code,
+            'invoice' => $invoice,
+            'customerLedgerEntries' => $customerLedgerEntries,
+            'generatedBy' => auth()->user()?->employee?->name ?? (auth()->user()?->username ?? ''),
+            'generatedAt' => now(),
+        ];
+
+        if (request()->input('mode') === 'pdf') {
+            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView(
+                'admin.sales-invoices.report', $data
+            );
+            $pdf->setPaper('A4', 'portrait');
+            return $pdf->stream('invoice-report-' . $invoice->invoice_code . '.pdf');
+        }
+
+        return view('admin.sales-invoices.report', $data);
+    }
+
+    /**
      * P1-6: Print godown copy (picking list for warehouse staff).
      */
     public function printGodown(int $id)

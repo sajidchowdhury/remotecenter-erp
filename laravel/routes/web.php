@@ -1333,6 +1333,11 @@ Route::middleware('auth')->group(function () {
             ->name('print-godown')->middleware('role:warehouse_manager,manager,admin');
         Route::get('{id}/print-blank-godown', [SalesInvoiceController::class, 'printBlankGodown'])
             ->name('print-blank-godown')->middleware('role:warehouse_manager,manager,admin');
+        // P1-6b: Invoice report — particulars, items, dispatches, GL journal entry and
+        // customer ledger in a report layout (HTML + ?mode=pdf). Same read access as
+        // the show page (it is the same data).
+        Route::get('{id}/report', [SalesInvoiceController::class, 'report'])
+            ->name('report')->middleware('role:salesman,accountant,warehouse_manager,manager,admin');
         // R19: Inline receive-payment modal body (AJAX-fetched HTML).
         // Returns the Blade partial injected into #receivePaymentModal on
         // the sales-invoices index page. Mirrors Legacy sales/receive_modal/{id}.

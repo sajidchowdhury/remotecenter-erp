@@ -32,6 +32,9 @@
     // (+ superadmin/admin bypass, like every other action on this page).
     $canPrintInvoice = auth()->user()->hasRole('salesman', 'accountant', 'manager', 'admin', 'superadmin');
     $printInvoiceUrl = route('admin.sales-invoices.print-invoice', ['id' => $invoice->id, 'auto_print' => 1]);
+    // Paper report of this page's main content (particulars, items, dispatches,
+    // GL journal entry, customer ledger) — same read access as this page.
+    $reportUrl = route('admin.sales-invoices.report', $invoice->id);
 
     // GL journal lines totals
     $glDebitTotal = 0.0;
@@ -101,6 +104,10 @@
                         <x-erp.icon name="printer" class="size-4" /> Print invoice
                     </a>
                 @endif
+                <a href="{{ $reportUrl }}" target="_blank" rel="noopener"
+                   class="inline-flex items-center gap-1.5 rounded-lg bg-white/20 hover:bg-white/30 px-3 py-2 text-xs font-semibold text-white no-underline transition-colors">
+                    <x-erp.icon name="file-text" class="size-4" /> Invoice report
+                </a>
                 <a href="{{ route('admin.sales-invoices.index') }}"
                    class="inline-flex items-center gap-1.5 rounded-lg bg-white/20 hover:bg-white/30 px-3 py-2 text-xs font-semibold text-white no-underline transition-colors">
                     <x-erp.icon name="arrow-left" class="size-4" /> Back to invoices
