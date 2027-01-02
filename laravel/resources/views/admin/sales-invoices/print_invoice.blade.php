@@ -350,7 +350,7 @@
             <div class="pt-actions">
                 <button type="button" class="pt-btn pt-primary" onclick="window.print()">Print</button>
                 <a class="pt-btn" href="{{ route('admin.sales-invoices.print-invoice', ['id' => $invoice->id, 'mode' => 'pdf']) }}">Save as PDF</a>
-                <a class="pt-btn" href="{{ route('admin.sales-invoices.show', ['id' => $invoice->id]) }}">Invoice details</a>
+                <a class="pt-btn" href="{{ route('admin.sales-invoices.show', $invoice->id) }}">Invoice details</a>
                 <button type="button" class="pt-btn" id="ptClose" onclick="window.close()" style="display:none;">Close window</button>
             </div>
         </div>
