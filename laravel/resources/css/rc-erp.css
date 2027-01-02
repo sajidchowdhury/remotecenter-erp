@@ -17,6 +17,14 @@
       bootstrap.min.css + custom.css. Build: `bun run build:css`.
       A pre-commit hook auto-rebuilds the compiled output whenever a
       .blade.php file changes — you normally never run this manually.
+   5. Consequence of (1)+(2): Bootstrap's unlayered *element* rules
+      (Reboot: h1-h6 sizes/weights/colors, `a` colour + underline,
+      `button` radius...) also win over the layered utilities here.
+      Plain Bootstrap pages are unaffected by that. The design system
+      needs the utilities to win, so the SAME utilities are emitted a
+      second time unlayered + scoped under `.rc-ds` by the companion
+      file rc-erp-ds.css (second step of `bun run build:css`, linked
+      only by x-layouts.erp and the UI preview).
    ================================================================== */
 
 @import "tailwindcss/theme" layer(theme);

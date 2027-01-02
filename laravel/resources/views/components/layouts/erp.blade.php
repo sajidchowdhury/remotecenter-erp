@@ -25,6 +25,10 @@
 
   Coexists with layouts/admin.blade.php (Bootstrap) — opt-in per view.
   Loads Bootstrap + custom.css + rc-erp.css so Tailwind utilities work.
+  <body> carries `.rc-ds`: inside it the Tailwind utilities are re-emitted
+  unlayered (resources/css/rc-erp-ds.css) so they beat Bootstrap's Reboot
+  element rules — headings, links and <button>s styled with utilities render
+  as designed. Keep Bootstrap component classes off elements in this shell.
   NOTE: do NOT nest Blade comment markers inside this doc-block.
 --}}
 @props([
@@ -54,6 +58,11 @@
         filemtime() cache-busting ensures browsers always fetch the latest
         rc-erp.css after a rebuild+pull (prevents stale cached CSS). --}}
     <link rel="stylesheet" href="/assets/css/rc-erp.css?v={{ filemtime(public_path('assets/css/rc-erp.css')) }}">
+
+    {{-- Design-system scope: the same Tailwind utilities, unlayered and nested
+        under `.rc-ds` (this layout's <body>) so they beat Bootstrap's Reboot
+        element rules. See resources/css/rc-erp-ds.css. --}}
+    <link rel="stylesheet" href="/assets/css/rc-erp-ds.css?v={{ filemtime(public_path('assets/css/rc-erp-ds.css')) }}">
 
     {{-- Sidebar toggle: chevron rotation when expanded --}}
     {{-- Sidebar modernization: dark slate-900 background, amber active accent,
@@ -121,10 +130,10 @@
         @media (max-width: 991.98px) {
             #sidebar {
                 position: fixed !important;
-                top: 52px;                                /* below sticky top-nav */
+                top: var(--rc-nav-h, 52px);                /* real nav height (x-erp.top-nav) */
                 left: -280px;                            /* off-screen left */
                 bottom: 0;
-                height: calc(100vh - 52px) !important;
+                height: calc(100vh - var(--rc-nav-h, 52px)) !important;
                 width: 260px;
                 z-index: 1060;
                 transition: left 0.3s ease;
@@ -136,7 +145,7 @@
             }
             #sidebarOverlay {
                 position: fixed;
-                top: 52px;                               /* below top-nav */
+                top: var(--rc-nav-h, 52px);               /* below top-nav */
                 left: 0;
                 right: 0;
                 bottom: 0;
@@ -162,10 +171,10 @@
         @media (min-width: 992px) {
             #sidebar {
                 position: fixed !important;
-                top: 52px;                                /* below sticky top-nav */
+                top: var(--rc-nav-h, 52px);                /* real nav height (x-erp.top-nav) */
                 left: 0;
                 bottom: 0;
-                height: calc(100vh - 52px) !important;
+                height: calc(100vh - var(--rc-nav-h, 52px)) !important;
                 width: 260px;
                 z-index: 40;                             /* below top-nav z-[1100] */
             }
@@ -195,7 +204,7 @@
 
     @stack('css')
 </head>
-<body class="bg-slate-50 min-h-screen flex flex-col font-sans text-gray-900">
+<body class="rc-ds bg-slate-50 min-h-screen flex flex-col font-sans text-gray-900">
 
     {{-- LOW-F (G-313): Global investigation-mode banner. Renders only when
          INVESTIGATION mode is active ($isInvestigation shared by the
@@ -213,15 +222,15 @@
             }
             @media (min-width: 992px) {
                 body:has(> .investigation-banner) #sidebar {
-                    top: 92px !important;
-                    height: calc(100vh - 92px) !important;
+                    top: calc(36px + var(--rc-nav-h, 52px)) !important;
+                    height: calc(100vh - 36px - var(--rc-nav-h, 52px)) !important;
                 }
             }
             @media (max-width: 991.98px) {
                 body:has(> .investigation-banner) #sidebar,
                 body:has(> .investigation-banner) #sidebarOverlay {
-                    top: 92px !important;
-                    height: calc(100vh - 92px) !important;
+                    top: calc(36px + var(--rc-nav-h, 52px)) !important;
+                    height: calc(100vh - 36px - var(--rc-nav-h, 52px)) !important;
                 }
             }
         </style>

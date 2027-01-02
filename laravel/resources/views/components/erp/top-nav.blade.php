@@ -355,6 +355,31 @@
      style="position:fixed; top:60px; right:12px; z-index:1080; max-width:340px;"></div>
 <audio id="notificationSound" preload="none" style="display:none;"></audio>
 
+{{-- ==================== SIDEBAR ALIGNMENT ====================
+    The fixed sidebars in both layouts (layouts/admin + x-layouts.erp) start
+    at --rc-nav-h. It used to be hardcoded 52px, but this bar is taller in
+    practice (54px inner + border, + ~30px when a tab strip is present), so the
+    sidebar header sat partly hidden behind the bar and above the main content.
+    Publish the bar's real rendered height; layouts fall back to 52px when
+    JS is unavailable. --}}
+<script>
+    (function () {
+        function rcSyncNavHeight() {
+            var nav = document.querySelector('.rc-topnav');
+            if (!nav) return;
+            var h = Math.round(nav.getBoundingClientRect().height);
+            document.documentElement.style.setProperty('--rc-nav-h', h + 'px');
+        }
+        rcSyncNavHeight();
+        window.addEventListener('resize', rcSyncNavHeight);
+        document.addEventListener('DOMContentLoaded', rcSyncNavHeight);
+        if (window.ResizeObserver) {
+            var nav = document.querySelector('.rc-topnav');
+            if (nav) new ResizeObserver(rcSyncNavHeight).observe(nav);
+        }
+    })();
+</script>
+
 @push('scripts')
     <script src="/assets/js/notification.js?v={{ filemtime(public_path('assets/js/notification.js')) }}"></script>
     <script>

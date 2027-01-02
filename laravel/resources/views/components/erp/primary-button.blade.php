@@ -19,7 +19,7 @@
 @php
     $a = App\Support\Accents::get($accent);
     $classes = implode(' ', [
-        'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white shadow-md transition-colors',
+        'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white no-underline shadow-md transition-colors',
         $a['bg_500'],
         $a['hover_bg_600'],
         'disabled:opacity-50 disabled:pointer-events-none',

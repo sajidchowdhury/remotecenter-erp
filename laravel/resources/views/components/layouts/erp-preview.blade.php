@@ -25,10 +25,12 @@
         filemtime() cache-busting ensures browsers always fetch the latest
         rc-erp.css after a rebuild+pull. --}}
     <link rel="stylesheet" href="/assets/css/rc-erp.css?v={{ filemtime(public_path('assets/css/rc-erp.css')) }}">
+    {{-- Scoped unlayered utilities for `.rc-ds` (same as x-layouts.erp) --}}
+    <link rel="stylesheet" href="/assets/css/rc-erp-ds.css?v={{ filemtime(public_path('assets/css/rc-erp-ds.css')) }}">
 
     @stack('css')
 </head>
-<body class="bg-gradient-to-b from-amber-50/30 to-white min-h-screen font-sans text-gray-900">
+<body class="rc-ds bg-gradient-to-b from-amber-50/30 to-white min-h-screen font-sans text-gray-900">
 
     {{ $slot }}
 

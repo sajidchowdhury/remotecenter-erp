@@ -140,8 +140,11 @@ php artisan db:seed --force
 
 ## 7. (Optional) Rebuild CSS
 
-Built CSS is already committed at `laravel/public/assets/css/rc-erp.css`. Only
-rebuild if you changed `resources/css/rc-erp.css`:
+Built CSS is already committed at `laravel/public/assets/css/rc-erp.css`
+(Tailwind utilities for every page) and `rc-erp-ds.css` (the same utilities,
+unlayered + scoped to `.rc-ds` for the design-system shell). Only rebuild if
+you changed `resources/css/rc-erp.css`, `resources/css/rc-erp-ds.css`, or
+added new Tailwind classes to a Blade file. One command builds both:
 
 ```bash
 cd /var/www/rcerp/laravel
@@ -336,4 +339,4 @@ sudo systemctl reload php8.3-fpm
 | Scheduler not running | `sudo crontab -l -u www-data`, `php artisan schedule:list` |
 | Session lost | Redis running? `redis-cli ping` → PONG |
 | DB connection refused | `sudo systemctl status postgresql`, check `.env` DB_* values |
-| CSS missing | `laravel/public/assets/css/rc-erp.css` exists? Rebuild with `npm run build:css` |
+| CSS missing | `laravel/public/assets/css/rc-erp.css` and `rc-erp-ds.css` exist? Rebuild with `npm run build:css` |

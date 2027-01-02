@@ -1,0 +1,36 @@
+/* ==================================================================
+   RC ERP — design-system utilities, scoped to `.rc-ds`
+   ==================================================================
+
+   WHY THIS FILE EXISTS
+   In rc-erp.css the Tailwind utilities live in `@layer utilities`,
+   deliberately below Bootstrap so both frameworks can coexist on the
+   200+ classic Bootstrap pages. Cascade layers also put them BELOW
+   Bootstrap's unlayered *element* rules (Reboot), which broke real
+   design-system markup: `h1.text-2xl` rendered at Reboot's 40px,
+   `h3.text-sm` at 28px and wrapped, every `x-erp.*` link button came
+   out in link-blue with an underline, and `<button>` kept the user
+   agent's border/padding with Reboot's `border-radius: 0`.
+
+   WHAT IT DOES
+   Emits exactly the same utilities UNLAYERED, nested under `.rc-ds`
+   (the <body> of x-layouts.erp and of the /ui-preview shell). There the
+   utilities now beat Reboot's element rules. Bootstrap's own utilities
+   still win because they are `!important` (`px-3` stays 1rem, etc.), so
+   nothing changes for same-named classes. Pages without `.rc-ds` never
+   match these selectors, so classic Bootstrap pages are untouched.
+
+   RULES
+   - Load AFTER bootstrap.min.css and rc-erp.css.
+   - Inside `.rc-ds`, still never mix Bootstrap component classes and
+     Tailwind utilities on one element (coexistence rule 2 in rc-erp.css).
+   - `@reference` reuses the theme/scan scope of rc-erp.css without
+     duplicating its output. Build (both files): `bun run build:css`.
+   ================================================================== */
+
+@reference "./rc-erp.css";
+
+/* Scoped, unlayered copy of the utilities. */
+.rc-ds {
+  @tailwind utilities;
+}

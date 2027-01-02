@@ -2,8 +2,8 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "dev:css": "tailwindcss -i resources/css/rc-erp.css -o public/assets/css/rc-erp.css --watch",
-        "build:css": "tailwindcss -i resources/css/rc-erp.css -o public/assets/css/rc-erp.css --minify"
+        "dev:css": "tailwindcss -i resources/css/rc-erp.css -o public/assets/css/rc-erp.css --watch & tailwindcss -i resources/css/rc-erp-ds.css -o public/assets/css/rc-erp-ds.css --watch",
+        "build:css": "tailwindcss -i resources/css/rc-erp.css -o public/assets/css/rc-erp.css --minify && tailwindcss -i resources/css/rc-erp-ds.css -o public/assets/css/rc-erp-ds.css --minify"
     },
     "devDependencies": {
         "@tailwindcss/cli": "^4.3.3",

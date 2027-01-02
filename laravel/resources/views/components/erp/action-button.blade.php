@@ -39,7 +39,7 @@
     $hoverClass = $variantClasses[$variant] ?? $variantClasses['view'];
 
     $classes = implode(' ', [
-        'inline-flex items-center justify-center size-8 rounded-md border border-gray-200 bg-white text-gray-600 transition-colors',
+        'inline-flex items-center justify-center size-8 rounded-md border border-gray-200 bg-white text-gray-600 no-underline transition-colors',
         $hoverClass,
         'focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-1',
     ]);

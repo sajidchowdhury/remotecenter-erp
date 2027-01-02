@@ -10,6 +10,9 @@
         ...
     </x-erp.left-accent-card>
 
+    <x-erp.left-accent-card title="Items" body-class="!p-0">   (edge-to-edge body)
+
+
   Showcase spec: bg-white rounded-xl shadow-sm border-l-4 border-l-{c}-400/500 p-4
   with optional header (icon + bilingual title + actions slot).
 --}}
@@ -19,6 +22,8 @@
     'title' => '',
     'titleBn' => '',
     'strong' => false,
+    // body-class="!p-0" → edge-to-edge body (tables). Defaults to p-4.
+    'bodyClass' => 'p-4',
 ])
 
 @php
@@ -52,5 +57,5 @@
             @endisset
         </div>
     @endif
-    <div class="p-4">{{ $slot }}</div>
+    <div class="{{ $bodyClass }}">{{ $slot }}</div>
 </div>

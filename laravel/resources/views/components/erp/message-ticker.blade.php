@@ -29,11 +29,12 @@
   below Bootstrap modals (1055), mobile sidebar drawer (1060),
   investigation banner (1070), toasts (1080) and the top nav (1100).
 
-  Sticky offsets: the top nav is 53px tall on <640px (52 + 1px border)
-  and 55px on sm+ screens, so the ticker parks at 53px / 55px; the
-  sidebar + mobile drawer offset move to 87px / 89px via body:has() —
-  the same pattern the layout already uses for the investigation banner.
-  In investigation mode add another 36px for the banner band.
+  Sticky offsets: the ticker parks directly under the top nav at
+  var(--rc-nav-h) — the nav's real rendered height, published by
+  x-erp.top-nav (it grows with the tab strip). The sidebar + mobile drawer
+  offset move to nav height + 34px (this band) via body:has() — the same
+  pattern the layout already uses for the investigation banner. In
+  investigation mode add another 36px for the banner band.
 --}}
 
 @php
@@ -116,30 +117,22 @@
 @if (!empty($rcItems))
 <style>
     /* ── Sidebar / drawer must clear the sticky ticker band ──
-       topnav (53px mobile / 55px sm+) + ticker (34px) = 87px / 89px.
-       !important beats the layout's `height: calc(100vh - 52px) !important`. */
-    body:has(> .rc-msg-ticker) #sidebar { top: 87px !important; height: calc(100vh - 87px) !important; }
-    body:has(> .rc-msg-ticker) #sidebarOverlay { top: 87px !important; }
-    @media (min-width: 640px) {
-        body:has(> .rc-msg-ticker) #sidebar { top: 89px !important; height: calc(100vh - 89px) !important; }
-        body:has(> .rc-msg-ticker) #sidebarOverlay { top: 89px !important; }
-    }
+       --rc-nav-h is the top nav's real rendered height (published by
+       x-erp.top-nav; 53px mobile / 55px sm+ before, taller with a tab strip)
+       and the ticker band is 34px. !important beats the layouts'
+       `height: calc(100vh - var(--rc-nav-h)) !important`. */
+    body:has(> .rc-msg-ticker) #sidebar { top: calc(var(--rc-nav-h, 55px) + 34px) !important; height: calc(100vh - var(--rc-nav-h, 55px) - 34px) !important; }
+    body:has(> .rc-msg-ticker) #sidebarOverlay { top: calc(var(--rc-nav-h, 55px) + 34px) !important; }
 
     .rc-msg-ticker {
         position: sticky;
-        top: 53px;
+        top: var(--rc-nav-h, 53px);
         z-index: 1049;
-    }
-    @media (min-width: 640px) {
-        .rc-msg-ticker { top: 55px; }
     }
 
     /* Investigation mode pushes everything down another 36px. */
-    body:has(> .investigation-banner) .rc-msg-ticker { top: 89px; }
-    @media (min-width: 640px) {
-        body:has(> .investigation-banner) .rc-msg-ticker { top: 91px; }
-    }
-    body:has(> .investigation-banner):has(> .rc-msg-ticker) #sidebar { top: 123px !important; height: calc(100vh - 123px) !important; }
+    body:has(> .investigation-banner) .rc-msg-ticker { top: calc(36px + var(--rc-nav-h, 53px)); }
+    body:has(> .investigation-banner):has(> .rc-msg-ticker) #sidebar { top: calc(36px + var(--rc-nav-h, 55px) + 34px) !important; height: calc(100vh - 36px - var(--rc-nav-h, 55px) - 34px) !important; }
 
     /* ── The bar itself — animated red gradient (the "notice" band) ── */
     .rc-msg-bar {
