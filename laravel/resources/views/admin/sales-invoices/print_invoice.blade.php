@@ -296,9 +296,80 @@
         .page-break {
             page-break-after: always;
         }
+
+        /* === Screen-only toolbar (browser mode) — never printed === */
+        .print-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 8px 12px;
+            margin-bottom: 12px;
+            background: #fff7ed;
+            border: 1px solid #fdba74;
+            border-radius: 8px;
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+            color: #431407;
+        }
+        .print-toolbar strong { color: #7c2d12; }
+        .print-toolbar .pt-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .print-toolbar .pt-btn {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: 1px solid #c2410c;
+            background: #fff;
+            color: #9a3412;
+            font: inherit;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .print-toolbar .pt-btn:hover { background: #fff7ed; }
+        .print-toolbar .pt-btn.pt-primary { background: #ea580c; border-color: #ea580c; color: #fff; }
+        .print-toolbar .pt-btn.pt-primary:hover { background: #c2410c; }
+        .print-toolbar .pt-hint { color: #9a3412; opacity: .85; font-size: 12px; }
+        @media print {
+            .print-toolbar { display: none !important; }
+        }
     </style>
 </head>
 <body>
+    {{-- Screen-only toolbar. Excluded from DomPDF output entirely (that mode
+         renders the same template server-side) and hidden on paper by CSS.
+         $autoPrint (from ?auto_print=1) brings up the print dialog as soon as
+         the invoice has rendered — used right after the cart creates it. --}}
+    @unless ($isPdfMode)
+        <div class="print-toolbar" role="toolbar" aria-label="Invoice actions">
+            <div>
+                <strong>Invoice {{ $invoice->invoice_code }}</strong>
+                <span class="pt-hint"> — A4 copy. Use <em>Print</em> or <em>Save as PDF</em>.</span>
+            </div>
+            <div class="pt-actions">
+                <button type="button" class="pt-btn pt-primary" onclick="window.print()">Print</button>
+                <a class="pt-btn" href="{{ route('admin.sales-invoices.print-invoice', ['id' => $invoice->id, 'mode' => 'pdf']) }}">Save as PDF</a>
+                <a class="pt-btn" href="{{ route('admin.sales-invoices.show', ['id' => $invoice->id]) }}">Invoice details</a>
+                <button type="button" class="pt-btn" id="ptClose" onclick="window.close()" style="display:none;">Close window</button>
+            </div>
+        </div>
+        <script>
+            (function () {
+                // "Close" only works on windows opened by script (window.open), e.g.
+                // the one the cart page opens right after creating the invoice.
+                if (window.opener && !window.opener.closed) {
+                    document.getElementById('ptClose').style.display = '';
+                }
+                @if ($autoPrint)
+                    // Wait for images (branch header/footer) before the dialog opens.
+                    var trigger = function () { setTimeout(function () { window.print(); }, 250); };
+                    if (document.readyState === 'complete') { trigger(); }
+                    else { window.addEventListener('load', trigger); }
+                @endif
+            })();
+        </script>
+    @endunless
     @if ($watermarkText)
         <div class="watermark">{{ e($watermarkText) }}</div>
     @endif

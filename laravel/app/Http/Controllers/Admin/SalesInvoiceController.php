@@ -211,6 +211,14 @@ class SalesInvoiceController extends Controller
                 'invoice_id' => $invoice->id,
                 'invoice_code' => $invoice->invoice_code,
                 'redirect' => route('admin.sales-invoices.show', $invoice),
+                // Auto-print: the cart page opens the printable A4 copy in a new
+                // window as soon as the invoice exists (see finalizeInvoice() in
+                // sales/cart.blade.php). auto_print=1 makes that view bring up
+                // the browser's print dialog itself.
+                'print_url' => route('admin.sales-invoices.print-invoice', [
+                    'id' => $invoice->id,
+                    'auto_print' => 1,
+                ]),
             ];
 
             // P2-6: Cache the response for 10 minutes (idempotency window).
@@ -508,7 +516,9 @@ class SalesInvoiceController extends Controller
      *
      * Supports two output modes:
      *   - ?mode=pdf  → DomPDF server-side PDF (exact layout, multi-page)
-     *   - default    → HTML view (browser preview, then window.print())
+     *   - default    → HTML view with a print/save/back toolbar (hidden on
+     *                  paper). With ?auto_print=1 the browser's print dialog
+     *                  opens as soon as the page has rendered.
      *
      * Branch-specific header/footer images are loaded from the branch model
      * and injected into the view for rendering.
@@ -522,6 +532,10 @@ class SalesInvoiceController extends Controller
             'title'   => 'Invoice ' . $invoice->invoice_code,
             'invoice' => $invoice,
         ];
+
+        // ?auto_print=1 → the browser view opens the print dialog itself
+        // (used right after invoice creation and from the "Print invoice" button).
+        $data['autoPrint'] = request()->boolean('auto_print');
 
         // If ?mode=pdf, render via DomPDF for exact multi-page output
         if (request()->input('mode') === 'pdf') {

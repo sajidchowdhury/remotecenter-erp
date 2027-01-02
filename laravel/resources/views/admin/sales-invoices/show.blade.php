@@ -1,9 +1,14 @@
-<x-layouts.erp :title="'Invoice ' . $invoice->invoice_code" :tabs="[
-    ['label' => 'Dashboard', 'href' => route('dashboard')],
-    ['label' => 'Invoices', 'href' => route('admin.sales-invoices.index')],
-    ['label' => 'Challans', 'href' => route('admin.sales-challans.index')],
-    ['label' => 'UI Preview', 'href' => route('ui-preview')],
-]">
+{{-- Page shell: the `hero` flag suppresses the layout's plain page title —
+     this page carries its own gradient hero header below, so the invoice
+     code is never printed twice. Tabs: module context only (the Dashboard
+     lives in the sidebar; the UI preview is a developer page). --}}
+<x-layouts.erp
+    :title="'Invoice ' . $invoice->invoice_code"
+    :tabs="[
+        ['label' => 'Invoices', 'href' => route('admin.sales-invoices.index')],
+        ['label' => 'Challans', 'href' => route('admin.sales-challans.index')],
+    ]"
+    hero>
 @php
     $statusBadge = function (bool $large = false) use ($invoice): string {
         $cls = $large ? ' fs-5' : ' fs-6';
@@ -14,6 +19,19 @@
             'reversed'  => '<span class="badge bg-danger-subtle text-danger' . $cls . '"><i class="fas fa-rotate-left me-1"></i>Reversed</span>',
         ][$invoice->status] ?? '<span class="badge bg-light text-dark' . $cls . '">' . e($invoice->status) . '</span>';
     };
+
+    // Hero pill: label + icon per status (same vocabulary as $statusBadge above).
+    $statusPill = [
+        'draft'     => ['Draft', 'fa-pen-to-square'],
+        'confirmed' => ['Confirmed', 'fa-circle-check'],
+        'cancelled' => ['Cancelled', 'fa-ban'],
+        'reversed'  => ['Reversed', 'fa-rotate-left'],
+    ][$invoice->status] ?? [ucfirst((string) $invoice->status), 'fa-circle-info'];
+
+    // Customer copy (print) permission mirrors the print-invoice route's roles
+    // (+ superadmin/admin bypass, like every other action on this page).
+    $canPrintInvoice = auth()->user()->hasRole('salesman', 'accountant', 'manager', 'admin', 'superadmin');
+    $printInvoiceUrl = route('admin.sales-invoices.print-invoice', ['id' => $invoice->id, 'auto_print' => 1]);
 
     // GL journal lines totals
     $glDebitTotal = 0.0;
@@ -57,26 +75,35 @@
 @endphp
 
 <div class="space-y-6">
-    {{-- Hero header (amber/orange gradient — showcase spec) --}}
-    <div class="bg-gradient-to-r from-amber-500 via-amber-600 to-orange-500 rounded-xl p-6 shadow-lg">
-        <div class="flex items-center justify-between flex-wrap gap-4">
-            <div>
+    {{-- Hero header (amber/orange gradient — showcase spec). Single source of the
+         page title + status + customer line; the primary action is the REAL
+         printable invoice (opens the A4 copy and the browser's print dialog).
+         The old raw `window.print()` button printed this admin screen instead. --}}
+    <div class="bg-gradient-to-r from-amber-500 via-amber-600 to-orange-500 rounded-xl p-5 shadow-lg text-white">
+        <div class="flex items-start justify-between gap-4 flex-wrap">
+            <div class="min-w-0">
                 <div class="flex items-center gap-3 flex-wrap">
-                    <h1 class="text-2xl font-bold text-white">Invoice {{ $invoice->invoice_code }}</h1>
-                    {!! $statusBadge() !!}
+                    <h1 class="text-2xl font-bold text-white leading-tight mb-0">Invoice {{ $invoice->invoice_code }}</h1>
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-white/20 border border-white/40 px-2.5 py-0.5 text-xs font-semibold text-white backdrop-blur-sm">
+                        <i class="fas {{ $statusPill[1] }} text-[0.65rem]"></i>{{ $statusPill[0] }}
+                    </span>
                 </div>
-                <p class="text-amber-100 text-sm mt-1">
+                <p class="text-amber-100 text-sm mt-1 mb-0">
                     @if ($invoice->customer){{ $invoice->customer->customer_name }}@endif
                     @if ($invoice->branch) · {{ $invoice->branch->branch_name }}@endif
                     · {{ \Carbon\Carbon::parse($invoice->invoice_date)->format('d M Y') }}
                 </p>
             </div>
             <div class="flex items-center gap-2">
-                <button type="button" class="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-sm hover:bg-white/30 text-white rounded-lg px-3 py-2 text-xs font-medium transition-colors" onclick="window.print()">
-                    <x-erp.icon name="printer" class="size-4" /> Print
-                </button>
-                <a href="{{ route('admin.sales-invoices.index') }}" class="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-sm hover:bg-white/30 text-white rounded-lg px-3 py-2 text-xs font-medium transition-colors">
-                    <x-erp.icon name="arrow-left" class="size-4" /> Back to list
+                @if ($canPrintInvoice)
+                    <a href="{{ $printInvoiceUrl }}" target="_blank" rel="noopener"
+                       class="inline-flex items-center gap-1.5 rounded-lg bg-white text-amber-700 hover:bg-amber-50 px-3 py-2 text-xs font-semibold no-underline shadow-sm transition-colors">
+                        <x-erp.icon name="printer" class="size-4" /> Print invoice
+                    </a>
+                @endif
+                <a href="{{ route('admin.sales-invoices.index') }}"
+                   class="inline-flex items-center gap-1.5 rounded-lg bg-white/20 hover:bg-white/30 px-3 py-2 text-xs font-semibold text-white no-underline transition-colors">
+                    <x-erp.icon name="arrow-left" class="size-4" /> Back to invoices
                 </a>
             </div>
         </div>
@@ -630,10 +657,8 @@
                         </div>
                     @endif
 
-                    {{-- P1-6: Print Invoice (customer copy) --}}
-                    <a href="{{ route('admin.sales-invoices.print-invoice', $invoice->id) }}" class="btn btn-outline-primary w-100" target="_blank">
-                        <i class="fas fa-print me-1"></i> Print Invoice
-                    </a>
+                    {{-- P1-6: the customer-copy print button lives in the hero header above
+                         (one primary action, not two). Below: the warehouse copies only. --}}
 
                     {{-- BUG-52: Print Godown Copy + Print Blank Godown — WM/admin only --}}
                     @if (auth()->user()->hasRole('warehouse_manager', 'manager', 'admin', 'superadmin'))

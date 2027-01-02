@@ -3309,8 +3309,33 @@
         //   3. On confirm: pre-check credit limit via GET /credit-check.
         //      If exceeded and user didn't tick override → re-prompt.
         //   4. POST /finalize with all fields.
-        //   5. On success: redirect to the new invoice's show page.
-        //      On error: show SweetAlert error, re-enable button.
+        //   5. On success: the printable A4 invoice opens in a new window
+        //      (print dialog included), then redirect to the invoice's show
+        //      page. On error: show SweetAlert error, re-enable button.
+        //
+        // Auto-print: browsers only allow window.open() during a user click,
+        // never from an AJAX callback. So the print window is opened BLANK
+        // synchronously inside the "Finalize" click (preConfirm), and only
+        // navigated to resp.print_url once the invoice exists; it is closed
+        // if validation or finalize fails.
+        function openPrintWindow() {
+            try {
+                var w = window.open('', '_blank');
+                if (!w) { return null; }   // pop-up blocked → dialog offers a Print button
+                w.document.open();
+                w.document.write(
+                    '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Preparing invoice…</title>' +
+                    '<style>body{font-family:Arial,system-ui,sans-serif;color:#431407;background:#fff7ed;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}' +
+                    '.box{text-align:center;padding:24px}.spin{width:28px;height:28px;border:3px solid #fdba74;border-top-color:#ea580c;border-radius:50%;margin:0 auto 12px;animation:sp .8s linear infinite}' +
+                    '@keyframes sp{to{transform:rotate(360deg)}}</style></head>' +
+                    '<body><div class="box"><div class="spin"></div>Preparing the printable invoice…</div></body></html>');
+                w.document.close();
+                return w;
+            } catch (e) { return null; }
+        }
+        function closePrintWindow(w) {
+            try { if (w && !w.closed) { w.close(); } } catch (e) {}
+        }
         //
         // The button is disabled during the AJAX request to mitigate
         // double-submit (P2-6 will add a proper idempotency token).
@@ -3371,6 +3396,9 @@
                     return v.toString(16);
                 });
             })();
+
+            // Print window for THIS finalize attempt (see openPrintWindow below).
+            var printWin = null;
 
             // --- Step 2: open the finalize dialog ---
             Swal.fire({
@@ -3483,6 +3511,9 @@
                         '<span class="spinner-border spinner-border-sm me-1"></span> Finalizing…'
                     );
 
+                    // Pre-open the print window while we are still inside the click.
+                    printWin = openPrintWindow();
+
                     // Step 3: pre-check credit limit.
                     return ajaxGet(ENDPOINTS.creditCheck, {
                         customer_id: customerId,
@@ -3496,6 +3527,7 @@
                                 'New balance: Tk ' + fmtMoney(credit.new_balance) + '\n\n' +
                                 'Tick "Override credit limit" and provide a reason (min 10 chars) to proceed.'
                             );
+                            closePrintWindow(printWin);
                             $btn.prop('disabled', false).html(
                                 '<i class="fas fa-file-invoice-dollar me-1"></i> Finalize Invoice'
                             );
@@ -3524,6 +3556,7 @@
                                 ? xhr.responseJSON.message
                                 : 'Finalize failed (HTTP ' + xhr.status + ').';
                             // Re-enable button on error.
+                            closePrintWindow(printWin);
                             $btn.prop('disabled', false).html(
                                 '<i class="fas fa-file-invoice-dollar me-1"></i> Finalize Invoice'
                             );
@@ -3535,6 +3568,7 @@
                         var msg = (xhr.responseJSON && xhr.responseJSON.message)
                             ? xhr.responseJSON.message
                             : 'Credit check failed (HTTP ' + xhr.status + ').';
+                        closePrintWindow(printWin);
                         $btn.prop('disabled', false).html(
                             '<i class="fas fa-file-invoice-dollar me-1"></i> Finalize Invoice'
                         );
@@ -3546,18 +3580,37 @@
                 // Step 5: handle success / cancel.
                 if (result.isConfirmed && result.value && result.value.status === 'success') {
                     var resp = result.value;
+                    // Send the pre-opened window to the printable A4 copy (it brings
+                    // up the print dialog itself). If it was blocked, the dialog
+                    // below offers the Print button instead (a direct click).
+                    var printOpened = false;
+                    if (resp.print_url && printWin && !printWin.closed) {
+                        try { printWin.location.replace(resp.print_url); printOpened = true; } catch (e) { printOpened = false; }
+                    }
+                    if (!printOpened) { closePrintWindow(printWin); }
+                    var printHint = !resp.print_url ? '' : (printOpened
+                        ? '<br><span class="text-success small"><i class="fas fa-print me-1"></i>The printable invoice opened in a new window.</span>'
+                        : '<br><span class="text-warning small"><i class="fas fa-print me-1"></i>Pop-up blocked — click <em>Print invoice</em> to print.</span>');
                     Swal.fire({
                         icon: 'success',
                         title: 'Invoice Created',
                         html: '<strong>' + escHtml(resp.invoice_code) + '</strong><br>' +
-                              '<span class="text-muted small">' + escHtml(resp.message) + '</span>',
+                              '<span class="text-muted small">' + escHtml(resp.message) + '</span>' + printHint,
                         confirmButtonColor: '#7c3aed',
                         confirmButtonText: '<i class="fas fa-eye me-1"></i> View Invoice',
+                        showDenyButton: !!resp.print_url,
+                        denyButtonColor: '#0d6efd',
+                        denyButtonText: '<i class="fas fa-print me-1"></i> Print invoice',
                         showCancelButton: true,
-                        cancelButtonText: 'Stay on Cart'
+                        cancelButtonText: 'Stay on Cart',
+                        customClass: { actions: 'flex-wrap' }
                     }).then(function (view) {
                         if (view.isConfirmed && resp.redirect) {
                             window.location.href = resp.redirect;
+                        } else if (view.isDenied && resp.print_url) {
+                            // Direct click → pop-up-safe. Then continue as before.
+                            window.open(resp.print_url, '_blank');
+                            if (resp.redirect) { window.location.href = resp.redirect; }
                         } else {
                             // Reset button + clear cart from UI (it was consumed).
                             $('#btnFinalize').prop('disabled', false).html(
@@ -3569,6 +3622,7 @@
                     });
                 } else {
                     // Re-enable button if dialog was cancelled or failed.
+                    closePrintWindow(printWin);
                     $('#btnFinalize').prop('disabled', false).html(
                         '<i class="fas fa-file-invoice-dollar me-1"></i> Finalize Invoice'
                     );
